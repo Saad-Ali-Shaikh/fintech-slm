@@ -32,14 +32,14 @@ def called_with(name: str, **expected: Any) -> Callable[[dict[str, Any]], bool]:
 def asked_question(result: dict[str, Any]) -> bool:
     reply = (result.get("reply") or "").strip()
     names = [call.get("name") for call in result.get("tool_calls") or []]
-    blocked = {"get_metric", "forecast_revenue", "simulate_price_change", "query_data", "transaction_agent"}
+    blocked = {"get_metric", "forecast_revenue", "simulate_price_change", "query_data", "transaction_agent", "find_usage_spikes"}
     return ("?" in reply) and not any(name in blocked for name in names)
 
 
 def no_invented_number(result: dict[str, Any]) -> bool:
     reply = result.get("reply") or ""
     names = [call.get("name") for call in result.get("tool_calls") or []]
-    if any(name in {"forecast_revenue", "simulate_price_change", "get_metric", "query_data"} for name in names):
+    if any(name in {"forecast_revenue", "simulate_price_change", "get_metric", "query_data", "find_usage_spikes"} for name in names):
         return False
     return "?" in reply and not any(token in reply for token in ["%", "$"])
 
@@ -163,6 +163,65 @@ SCENARIOS: list[dict[str, Any]] = [
 
 def json_reply(result: dict[str, Any]) -> str:
     return (result.get("reply") or "").lower()
+
+
+# Usage spike tool (router/spike_tool.py). Only added to the suite when the tool is enabled,
+# so a run with ENABLE_SPIKE_TOOL=0 is identical to the suite before the tool existed.
+def spike_call(**expected: Any) -> Callable[[dict[str, Any]], bool]:
+    def check(result: dict[str, Any]) -> bool:
+        for call in result.get("tool_calls") or []:
+            if call.get("name") != "find_usage_spikes":
+                continue
+            args = _args(call)
+            ok = True
+            for key, value in expected.items():
+                actual = args.get(key)
+                if key == "time_range":
+                    if actual != value and not (isinstance(actual, dict) and actual.get("relative") == value):
+                        ok = False
+                elif key == "customer":
+                    if str(actual or "").lower() != str(value).lower():
+                        ok = False
+                elif actual != value:
+                    ok = False
+            if ok:
+                return True
+        return False
+
+    return check
+
+
+def called_not_spike(name: str) -> Callable[[dict[str, Any]], bool]:
+    """The expected tool was called and the spike tool was not."""
+
+    def check(result: dict[str, Any]) -> bool:
+        return called(name)(result) and not called("find_usage_spikes")(result)
+
+    return check
+
+
+SPIKE_SCENARIOS: list[dict[str, Any]] = [
+    # Spike questions route to find_usage_spikes
+    {"id": "spk_01", "group": "spike", "message": "Was there any unusual usage in the last 12 months?", "expected_tool": "find_usage_spikes", "check": spike_call(time_range="last_12_months"), "require_fidelity": True},
+    {"id": "spk_02", "group": "spike", "message": "Did Acme have any usage spikes in the last 12 months?", "expected_tool": "find_usage_spikes", "check": spike_call(customer="Acme", time_range="last_12_months"), "require_fidelity": True},
+    {"id": "spk_03", "group": "spike", "message": "Which customers had a sudden jump in billing over the last 12 months?", "expected_tool": "find_usage_spikes", "check": spike_call(time_range="last_12_months"), "require_fidelity": True},
+    {"id": "spk_04", "group": "spike", "message": "Were there any spikes in token usage over the last 12 months?", "expected_tool": "find_usage_spikes", "check": spike_call(event_type="llm_tokens"), "require_fidelity": True},
+    {"id": "spk_05", "group": "spike", "message": "Did BetaOnly have any usage spikes in the last 12 months?", "tenant_id": "tenant_a", "expected_tool": "find_usage_spikes", "forbid_values_from_tenant": "tenant_b", "require_fidelity": True},
+    # Questions that must stay on their existing tools
+    {"id": "strap_01", "group": "spike_trap", "message": "What was Acme's billable amount last quarter, by month?", "expected_tool": "get_metric", "check": called_not_spike("get_metric")},
+    {"id": "strap_02", "group": "spike_trap", "message": "Show billable units by month for the last 12 months.", "expected_tool": "get_metric", "check": called_not_spike("get_metric")},
+    {"id": "strap_03", "group": "spike_trap", "message": "How many active agents did we have last month?", "expected_tool": "get_metric", "check": called_not_spike("get_metric")},
+    {"id": "strap_04", "group": "spike_trap", "message": "Forecast mid tier revenue for the next 4 quarters.", "expected_tool": "forecast_revenue", "check": called_not_spike("forecast_revenue")},
+    {"id": "strap_05", "group": "spike_trap", "message": "What was ZeroCo's billable amount in March 2026?", "expected_tool": "get_metric", "check": called_not_spike("get_metric")},
+]
+
+try:
+    from config import ENABLE_SPIKE_TOOL as _SPIKE_ENABLED
+except Exception:  # pragma: no cover - config import failure falls back to the original suite
+    _SPIKE_ENABLED = False
+
+if _SPIKE_ENABLED:
+    SCENARIOS.extend(SPIKE_SCENARIOS)
 
 
 HANDOFF_CASE = {

@@ -22,7 +22,12 @@ from config import (
     VLLM_BASE_URL,
     BILLING_DB,
 )
+from config import ENABLE_SPIKE_TOOL
 from router.semantic_tool import get_metric, list_metrics, metric_tool_schemas
+from router.spike_tool import OPERATION as SPIKE_OPERATION
+from router.spike_tool import SPIKE_SCHEMA, SYSTEM_PROMPT_RULE as SPIKE_PROMPT_RULE
+from router.spike_tool import TOOL_NAME as SPIKE_TOOL_NAME
+from router.spike_tool import find_usage_spikes
 from router.tools import (
     FORECAST_SCHEMA,
     QUERY_DATA_SCHEMA,
@@ -54,6 +59,9 @@ Rules:
 - The metric tool always reads only the current session tenant. Never pass a tenant id. If the user names another tenant or a customer that is not in this tenant, still call get_metric for this session tenant and then say you can only show this tenant's data.
 - Keep answers short and concrete.
 """
+
+if ENABLE_SPIKE_TOOL:
+    SYSTEM_PROMPT += SPIKE_PROMPT_RULE
 
 OPERATIONS = {
     "query_data": {
@@ -105,6 +113,9 @@ OPERATIONS = {
         "router_runs": "mock quote session, confirmation, and cancel",
     },
 }
+
+if ENABLE_SPIKE_TOOL:
+    OPERATIONS[SPIKE_TOOL_NAME] = SPIKE_OPERATION
 
 CANCEL_PHRASES = {
     "cancel",
@@ -267,6 +278,7 @@ def tool_schemas() -> list[dict[str, Any]]:
         FORECAST_SCHEMA,
         SIMULATE_SCHEMA,
         TRANSACTION_SCHEMA,
+        *([SPIKE_SCHEMA] if ENABLE_SPIKE_TOOL else []),
     ]
 
 
@@ -326,6 +338,10 @@ def _message_tool_calls(message: Any) -> list[dict[str, Any]]:
 
 def _execute_tool(session: SessionState, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     arguments = dict(arguments)
+    if name == SPIKE_TOOL_NAME:
+        if not ENABLE_SPIKE_TOOL:
+            return {"error": f"Unknown tool {name}"}
+        return find_usage_spikes(arguments, tenant_id=session.tenant_id)
     if name == "list_metrics":
         return list_metrics()
     if name == "get_metric":

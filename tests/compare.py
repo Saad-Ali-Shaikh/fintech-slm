@@ -29,6 +29,9 @@ GROUPS = [
     "number_fidelity",
     "tenant_isolation",
     "planted",
+    # Usage spike tool. Shows "—" for result files from before the tool existed.
+    "spike",
+    "spike_trap",
 ]
 
 
