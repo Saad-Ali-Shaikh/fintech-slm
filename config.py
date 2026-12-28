@@ -52,6 +52,11 @@ DBT_VENV = Path(os.environ.get("DBT_VENV", str(ROOT / ".venv-dbt")))
 METRIC_ENGINE = os.environ.get("METRIC_ENGINE", "auto")  # auto | metricflow | fallback
 GPU_MEMORY_UTILIZATION = os.environ.get("GPU_MEMORY_UTILIZATION", "0.90")
 SCENARIO_RUNS = int(os.environ.get("SCENARIO_RUNS", "3"))
+ENABLE_SPIKE_TOOL = os.environ.get("ENABLE_SPIKE_TOOL", "1") == "1"
+SPIKE_THRESHOLD = float(os.environ.get("SPIKE_THRESHOLD", "2.0"))
+SPIKE_BASELINE_MONTHS = int(os.environ.get("SPIKE_BASELINE_MONTHS", "3"))
+SPIKE_MIN_HISTORY_MONTHS = int(os.environ.get("SPIKE_MIN_HISTORY_MONTHS", "2"))
+SPIKE_MAX_RESULTS = int(os.environ.get("SPIKE_MAX_RESULTS", "20"))
 
 # Gemma 4 chat template used by vLLM for tool calling. Downloaded from the vLLM repo.
 GEMMA4_CHAT_TEMPLATE = str(ROOT / "templates" / "tool_chat_template_gemma4.jinja")
