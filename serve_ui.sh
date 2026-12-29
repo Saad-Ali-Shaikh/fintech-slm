@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Serve the manual test UI. Default port is 8501, bound on all interfaces.
-# Use --daemon to run in the background and write ui.pid / ui.log.
+# Use --daemon to detach from the terminal and write ui.pid / ui.log.
+# start.sh uses --daemon so the UI stays up after SSH disconnects.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,10 +34,10 @@ if [[ "$DAEMON" -eq 1 ]]; then
     echo "Tester UI is already running on port ${PORT}"
     exit 0
   fi
-  nohup "${CMD[@]}" >"$ROOT/ui.log" 2>&1 &
-  echo $! >"$ROOT/ui.pid"
+  start_detached "$ROOT/ui.pid" "$ROOT/ui.log" "${CMD[@]}"
   echo "pid $(cat "$ROOT/ui.pid")"
   echo "Logging to $ROOT/ui.log"
+  echo "UI is detached from this terminal."
   exit 0
 fi
 

@@ -149,9 +149,11 @@ def test_router_registers_tool_after_existing_tools() -> None:
         "query_data",
         "list_metrics",
         "get_metric",
-        "forecast_revenue",
-        "simulate_price_change",
+        "forecast_usage",
+        "recommend_products",
+        "recommend_subscription_plan",
         "transaction_agent",
+        "get_observability",
         TOOL_NAME,
     ]
     assert TOOL_NAME in router_module.OPERATIONS

@@ -10,10 +10,12 @@ Browser / CLI
         -> router loop
             -> vLLM  (served name: router-slm, port 8000)
             -> tools
-                -> SQLite usage history
+                -> SQLite CRM accounts, usage, products, quotes
                 -> dbt MetricFlow on DuckDB
-                -> mock forecast / what-if
-                -> mock quote agent
+                -> trained usage forecast and recommenders
+                -> quote agent
+                -> observability collectors and observe.sqlite
+            -> Observability dashboard
 ```
 
 The model never opens a database and never writes SQL.
@@ -45,17 +47,21 @@ This prototype uses application context and a semantic layer. It does not use a 
 | Metric definitions | dbt YAML | Tool schema and final reply |
 | Relative dates | Tool code, from the dataset's latest date | `get_metric` |
 | Quote session state | Mock agent | Follow-up quote turns |
+| Live serving and flow samples | vLLM metrics, GPU, host, `data/observe.sqlite` | Observability dashboard and `get_observability` |
 
 ## Tools and backends
 
 | Tool | Backend | Real or mock |
 |---|---|---|
-| `query_data` | `data/usage.sqlite` | Real query |
+| `query_data` | `data/crm.sqlite` | Real query |
 | `list_metrics` | dbt metric catalog | Real catalog read |
 | `get_metric` | MetricFlow on `data/billing.duckdb` | Real governed query |
-| `forecast_revenue` | Formula in `router/tools.py` | Mock |
-| `simulate_price_change` | Formula in `router/tools.py` | Mock |
-| `transaction_agent` | `router/mock_agent.py` | Mock quote agent |
+| `find_usage_spikes` | SQL on `fct_usage` in `data/billing.duckdb` | Real spike check |
+| `forecast_usage` | `data/crm_models/forecast.joblib` | Trained model |
+| `recommend_products` | `data/crm_models/product_recommender.joblib` | Trained model |
+| `recommend_subscription_plan` | `data/crm_models/plan_recommender.joblib` | Trained model |
+| `transaction_agent` | `router/mock_agent.py` | Quote agent writing CRM quotes |
+| `get_observability` | vLLM metrics, GPU, host, `data/observe.sqlite` | Live serving and flow snapshot |
 
 ## dbt path
 
@@ -69,6 +75,12 @@ Usage billing is the governed path:
 6. `get_metric` returns the value, definition, and resolved time range.
 
 If MetricFlow is unavailable, `METRIC_ENGINE=fallback` uses the SQL templates in `analytics/metrics.yml`. The tool interface stays the same.
+
+## Observability
+
+Every chat, cancel, account create, and quote write is recorded in `data/observe.sqlite`. A background collector samples GPU, RAM, disk, and vLLM Prometheus metrics every 2 seconds.
+
+The Observability tab polls `/api/observe`. Infra questions from the tester call `get_observability`, which returns the same live serving, queue, GPU, host, flow, and eval numbers. The model copies those values and does not invent them.
 
 ## Quote handoff
 
@@ -85,7 +97,7 @@ The mock agent collects customer, product, quantity, term, and region. A complet
 | Service | Default bind | Purpose |
 |---|---|---|
 | vLLM | `0.0.0.0:8000` | OpenAI-compatible model API |
-| Tester UI | `0.0.0.0:8501` | Manual testing, architecture, datastore |
+| Tester UI | `0.0.0.0:8501` | Manual testing, architecture, observability, datastore |
 
 ## Registries
 

@@ -42,7 +42,7 @@
       border-bottom: 1px solid var(--line);
       background: var(--panel);
     }
-    .tabs { display: flex; gap: 8px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
     button.tab {
       font: inherit;
       cursor: pointer;
@@ -229,17 +229,104 @@
       padding: 0 18px;
       min-width: 96px;
     }
-    button.send:disabled { opacity: 0.55; cursor: wait; }
+    button.send:disabled { opacity: 0.7; cursor: wait; }
+    button.send .btn-wait {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(15, 95, 107, 0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex: 0 0 auto;
+    }
+    button.send .spinner {
+      border-color: rgba(255, 255, 255, 0.35);
+      border-top-color: white;
+    }
+    .wait-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .wait-dots span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 1s ease-in-out infinite;
+    }
+    .wait-dots span:nth-child(2) { animation-delay: 0.15s; }
+    .wait-dots span:nth-child(3) { animation-delay: 0.3s; }
+    .bubble.waiting {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px dashed var(--line);
+      color: var(--muted);
+    }
+    .arrive { animation: arrive 0.28s ease-out; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse {
+      0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+      40% { opacity: 1; transform: translateY(-2px); }
+    }
+    @keyframes arrive {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .spinner, .wait-dots span, .arrive { animation: none; }
+    }
     .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
     .metrics { font-size: 12px; color: var(--muted); line-height: 1.45; }
-    .opcard {
+    .story {
       align-self: stretch;
+      width: min(860px, 100%);
       background: #f3f7f7;
       border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 12px 14px;
     }
-    .opcard strong { font-size: 13px; }
+    .story h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .story ol {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 8px;
+    }
+    .story li { line-height: 1.45; }
+    .story.pending { color: var(--muted); }
+    .story details {
+      margin-top: 10px;
+      border-top: 1px solid var(--line);
+      padding-top: 8px;
+    }
+    .story summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-size: 13px;
+    }
+    .story pre {
+      margin: 8px 0 0;
+      max-height: 280px;
+      overflow: auto;
+      background: #fffdf8;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
     .main-top { min-width: 0; }
     .quote-banner {
       display: none;
@@ -328,9 +415,118 @@
       border-radius: 8px;
       font-size: 13px;
     }
-    .view.arch.active {
+    .view.accounts.active, .view.arch.active, .view.observe.active {
       display: block;
       overflow: auto;
+    }
+    .accounts-page {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px 22px 40px;
+    }
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .accounts-grid > section, .accounts-table-wrap { min-width: 0; }
+    @media (max-width: 900px) {
+      .accounts-grid { grid-template-columns: 1fr; }
+    }
+    .accounts-form, .quote-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .accounts-form label, .quote-panel label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .accounts-table-wrap { overflow: auto; max-height: 62vh; }
+    .rec-list { display: grid; gap: 8px; margin: 10px 0; }
+    .rec-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      font: inherit;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      background: white;
+      cursor: pointer;
+    }
+    .rec-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .quote-workspace { margin-top: 16px; }
+    .quote-layout {
+      display: grid;
+      grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .sim-chart {
+      background: #f7f3ea;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .sim-chart h3 { margin: 0 0 8px; font-size: 14px; }
+    .sim-row {
+      display: grid;
+      grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) 52px;
+      gap: 8px;
+      align-items: center;
+      margin: 7px 0;
+      font-size: 12.5px;
+    }
+    .sim-bar {
+      height: 10px;
+      background: #e7e0d4;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .sim-bar > i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+    }
+    .sim-row span:last-child {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .sim-row.target .sim-bar > i { background: #2d7a46; }
+    .used-by { margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .used-chip {
+      display: inline-block;
+      margin: 3px 4px 0 0;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #efeae1;
+      color: var(--ink);
+    }
+    .used-chip.similar { background: var(--accent-soft); color: var(--accent); }
+    .story .sim-chart { margin-top: 10px; background: #fffdf8; }
+    @media (max-width: 900px) {
+      .quote-layout { grid-template-columns: 1fr; }
+    }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .banner-ok {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #dcefe3;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .banner-bad {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #f8e6e6;
+      color: var(--bad);
+      border-radius: 8px;
+      font-size: 13px;
     }
     .arch-page {
       max-width: 1180px;
@@ -426,6 +622,561 @@
     .arch-table-wrap td { white-space: normal; vertical-align: top; }
     .kind-live { color: #2d7a46; font-weight: 600; }
     .kind-mock { color: var(--warn); font-weight: 600; }
+    .path-board {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(15, 95, 107, 0.12), transparent 34%),
+        var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px 16px 18px;
+    }
+    .path-kicker {
+      margin: 0 0 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .path-layer-label {
+      margin: 0 0 10px;
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .slm-orb {
+      width: 156px;
+      height: 156px;
+      margin: 0 auto;
+      border-radius: 50%;
+      background: var(--accent);
+      color: white;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      box-shadow: 0 0 0 10px var(--accent-soft), 0 0 0 12px #b7d4d8;
+    }
+    .slm-orb strong {
+      display: block;
+      font-size: 28px;
+      letter-spacing: 0.04em;
+    }
+    .slm-orb span, .slm-orb em {
+      display: block;
+      font-style: normal;
+      font-size: 12px;
+      opacity: 0.92;
+    }
+    .path-stem {
+      width: 2px;
+      height: 26px;
+      margin: 16px auto 0;
+      background: #1d2430;
+    }
+    .path-fork {
+      height: 16px;
+      margin: 0 12%;
+      border-top: 2px solid #1d2430;
+      border-left: 2px solid #1d2430;
+      border-right: 2px solid #1d2430;
+    }
+    .path-columns {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 8px;
+    }
+    .path-col {
+      background: #f7f3ea;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 10px 14px;
+      text-align: center;
+    }
+    .path-col h3 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--ink);
+    }
+    .hex-tool {
+      width: min(100%, 220px);
+      min-height: 82px;
+      margin: 0 auto 8px;
+      padding: 16px 34px;
+      background: #dcefe3;
+      color: var(--ink);
+      clip-path: polygon(10% 0, 90% 0, 100% 50%, 90% 100%, 10% 100%, 0 50%);
+      display: grid;
+      place-content: center;
+    }
+    .hex-tool strong, .algo-shape strong, .store-cyl strong, .quote-pill strong, .metric-hex strong {
+      display: block;
+      font-size: 12px;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+    .hex-tool span, .algo-shape span, .store-cyl span, .quote-pill span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+    .path-down {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      margin: 2px 0 8px;
+    }
+    .algo-diamond-wrap {
+      height: 248px;
+      display: grid;
+      place-items: center;
+      margin: 4px 0 8px;
+    }
+    .algo-diamond {
+      width: 168px;
+      height: 168px;
+      transform: rotate(45deg);
+      background: #f8ead8;
+      border: 2px solid #8a4b12;
+      display: grid;
+      place-items: center;
+    }
+    .algo-diamond .algo-shape {
+      transform: rotate(-45deg);
+      width: 128px;
+      text-align: center;
+    }
+    .algo-diamond .algo-shape span {
+      font-size: 10px;
+      overflow-wrap: anywhere;
+    }
+    .algo-circle {
+      width: 148px;
+      height: 148px;
+      margin: 0 auto 8px;
+      border-radius: 50%;
+      background: #e4f1f2;
+      border: 2px solid var(--accent);
+      display: grid;
+      place-content: center;
+      text-align: center;
+      padding: 16px;
+    }
+    .algo-circle span {
+      font-size: 10px;
+      overflow-wrap: anywhere;
+    }
+    .store-cyl {
+      width: 148px;
+      height: 92px;
+      margin: 16px auto 8px;
+      background: #fffdf8;
+      border: 2px solid #1d2430;
+      border-top: 0;
+      border-radius: 0 0 50% / 0 0 18px 18px;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      position: relative;
+    }
+    .store-cyl::before {
+      content: "";
+      position: absolute;
+      left: -2px;
+      right: -2px;
+      top: -14px;
+      height: 28px;
+      background: #fffdf8;
+      border: 2px solid #1d2430;
+      border-radius: 50%;
+    }
+    .store-cyl strong, .store-cyl span { position: relative; z-index: 1; }
+    .metric-hex {
+      width: min(100%, 196px);
+      min-height: 74px;
+      margin: 8px auto;
+      padding: 14px 30px;
+      background: #eef3f8;
+      clip-path: polygon(10% 0, 90% 0, 100% 50%, 90% 100%, 10% 100%, 0 50%);
+      display: grid;
+      place-content: center;
+      text-align: center;
+    }
+    .quote-pill {
+      width: min(100%, 176px);
+      margin: 8px auto 0;
+      padding: 12px 16px;
+      border-radius: 999px;
+      background: #fffdf8;
+      border: 2px solid #1d2430;
+      text-align: center;
+    }
+    .path-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px 16px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .path-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .shape-dot, .shape-hex, .shape-diamond, .shape-cyl, .shape-pill {
+      display: inline-block;
+      border: 1px solid var(--line);
+    }
+    .shape-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+    .shape-hex {
+      width: 16px;
+      height: 10px;
+      background: #dcefe3;
+      clip-path: polygon(20% 0, 80% 0, 100% 50%, 80% 100%, 20% 100%, 0 50%);
+    }
+    .shape-diamond {
+      width: 10px;
+      height: 10px;
+      background: #f8ead8;
+      border-color: #8a4b12;
+      transform: rotate(45deg);
+    }
+    .shape-cyl {
+      width: 14px;
+      height: 10px;
+      background: #fffdf8;
+      border-radius: 50% / 30%;
+      border-color: #1d2430;
+    }
+    .shape-pill {
+      width: 16px;
+      height: 9px;
+      border-radius: 999px;
+      background: #fffdf8;
+      border-color: #1d2430;
+    }
+    @media (max-width: 1100px) {
+      .path-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 900px) {
+      .path-columns { grid-template-columns: 1fr; }
+      .path-fork { display: none; }
+    }
+    .deploy-board {
+      background:
+        radial-gradient(circle at 12% 0%, rgba(15, 95, 107, 0.10), transparent 32%),
+        var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px 16px 16px;
+    }
+    .deploy-host {
+      display: grid;
+      grid-template-columns: 132px minmax(0, 1fr);
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .host-orb {
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: #1d2430;
+      color: white;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      box-shadow: 0 0 0 8px #efeae1;
+    }
+    .host-orb strong { display: block; font-size: 15px; }
+    .host-orb span { display: block; margin-top: 4px; font-size: 11px; opacity: 0.86; }
+    .deploy-host p { margin: 0 0 6px; font-size: 13px; line-height: 1.45; }
+    .deploy-meters { display: grid; gap: 8px; margin-top: 8px; }
+    .deploy-meters .meter {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr) 118px;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .meter-bar {
+      height: 10px;
+      background: #e7e0d4;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-bar > i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+    }
+    .meter-bar.gpu > i { background: #8a4b12; }
+    .meter-bar.disk > i { background: #2d7a46; }
+    .deploy-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .deploy-col {
+      background: #f7f3ea;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 10px 14px;
+      text-align: center;
+    }
+    .deploy-col h3 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--ink);
+    }
+    .gpu-diamond-wrap {
+      height: 168px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 8px;
+    }
+    .gpu-diamond {
+      width: 118px;
+      height: 118px;
+      transform: rotate(45deg);
+      background: #f8ead8;
+      border: 2px solid #8a4b12;
+      display: grid;
+      place-items: center;
+    }
+    .gpu-diamond .algo-shape {
+      transform: rotate(-45deg);
+      width: 92px;
+      text-align: center;
+    }
+    .cpu-circle, .svc-circle {
+      width: 132px;
+      height: 132px;
+      margin: 0 auto 8px;
+      border-radius: 50%;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      padding: 12px;
+    }
+    .cpu-circle {
+      background: #e4f1f2;
+      border: 2px solid var(--accent);
+    }
+    .svc-circle {
+      background: #dcefe3;
+      border: 2px solid #2d7a46;
+    }
+    .svc-hex {
+      width: min(100%, 210px);
+      min-height: 78px;
+      margin: 0 auto 8px;
+      padding: 14px 28px;
+      background: #dcefe3;
+      clip-path: polygon(10% 0, 90% 0, 100% 50%, 90% 100%, 10% 100%, 0 50%);
+      display: grid;
+      place-content: center;
+    }
+    .deploy-cyl {
+      width: 148px;
+      min-height: 78px;
+      margin: 14px auto 8px;
+      background: #fffdf8;
+      border: 2px solid #1d2430;
+      border-top: 0;
+      border-radius: 0 0 50% / 0 0 16px 16px;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      position: relative;
+      padding: 8px 8px 6px;
+    }
+    .deploy-cyl::before {
+      content: "";
+      position: absolute;
+      left: -2px;
+      right: -2px;
+      top: -12px;
+      height: 24px;
+      background: #fffdf8;
+      border: 2px solid #1d2430;
+      border-radius: 50%;
+    }
+    .deploy-cyl strong, .deploy-cyl span,
+    .svc-hex strong, .svc-hex span,
+    .cpu-circle strong, .cpu-circle span,
+    .svc-circle strong, .svc-circle span,
+    .gpu-diamond strong, .gpu-diamond span {
+      display: block;
+      position: relative;
+      z-index: 1;
+    }
+    .deploy-cyl strong, .svc-hex strong, .cpu-circle strong, .svc-circle strong, .gpu-diamond strong {
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    .deploy-cyl span, .svc-hex span, .cpu-circle span, .svc-circle span, .gpu-diamond span {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+    .deploy-size-table { margin-top: 14px; }
+    @media (max-width: 900px) {
+      .deploy-grid, .deploy-host { grid-template-columns: 1fr; }
+      .host-orb { margin: 0 auto; }
+      .deploy-meters .meter { grid-template-columns: 72px minmax(0, 1fr); }
+      .deploy-meters .meter span:last-child { grid-column: 2; }
+    }
+    .deploy-cyl span { overflow-wrap: anywhere; }
+    .observe-page {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px 22px 40px;
+    }
+    .observe-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #dcefe3;
+      color: #2d7a46;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .live-pill .dot { background: #2d7a46; }
+    .alert-list { display: grid; gap: 8px; margin: 14px 0; }
+    .alert {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .alert.ok { background: #dcefe3; }
+    .alert.warn { background: var(--warn-soft); color: var(--warn); }
+    .alert.bad { background: #f8e6e6; color: var(--bad); }
+    .kpi-grid, .observe-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+    .observe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; }
+    .kpi, .observe-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .kpi span, .observe-card h3 {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin: 0 0 6px;
+    }
+    .kpi strong { font-size: 22px; }
+    .bar-list { display: grid; gap: 7px; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr) 36px;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .spark {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 72px;
+    }
+    .spark i {
+      flex: 1;
+      background: var(--accent);
+      border-radius: 3px 3px 0 0;
+      min-height: 2px;
+    }
+    .event-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .event-table th, .event-table td {
+      text-align: left;
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    .flag {
+      display: inline-block;
+      margin: 0 4px 4px 0;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #efeae1;
+      font-size: 11px;
+    }
+    .eval-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .model-strip, .meter-grid, .path-live {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .model-strip { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .model-strip .kpi strong { font-size: 16px; overflow-wrap: anywhere; }
+    .meter-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .path-live { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+    .path-chip, .meter {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .path-chip { text-align: center; font-size: 12px; color: var(--muted); }
+    .path-chip strong { display: block; color: var(--ink); font-size: 13px; margin-top: 4px; }
+    .path-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .meter-grid .meter {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+    }
+    .meter-grid .meter span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin: 0;
+    }
+    .meter-grid .meter strong {
+      display: block;
+      font-size: 18px;
+      line-height: 1.25;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .meter-grid .meter .sim-bar {
+      height: 8px;
+      width: 100%;
+      margin-top: 4px;
+    }
+    .spark-legend { display: flex; gap: 12px; color: var(--muted); font-size: 11px; margin-top: 6px; }
+    .spark-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+    .event-table td { white-space: normal; }
+    .status-ok { color: #2d7a46; font-weight: 600; }
+    .status-bad { color: var(--bad); font-weight: 600; }
+    @media (max-width: 900px) {
+      .observe-grid { grid-template-columns: 1fr; }
+    }
     .session-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -445,7 +1196,9 @@
     <div class="topbar">
       <div class="tabs">
         <button class="tab active" id="tabTester" type="button">Tester</button>
+        <button class="tab" id="tabAccounts" type="button">Accounts</button>
         <button class="tab" id="tabArch" type="button">Architecture</button>
+        <button class="tab" id="tabObserve" type="button">Observability</button>
         <button class="tab" id="tabData" type="button">Datastore</button>
       </div>
       <div class="access" id="accessUrls">Listening on all interfaces, port 8501</div>
@@ -483,22 +1236,91 @@
           </div>
         </div>
         <div id="transcript">
-          <div class="empty">Pick a suggested input or type your own. The router reply, tool calls, and governed results will show up here.</div>
+          <div class="empty">Pick a suggested input or type your own. Each reply explains how the router chose a tool, what the tool returned, and the outcome.</div>
         </div>
         <form class="composer" id="composer">
           <div>
             <textarea id="message" placeholder="Type a request, or click a suggested input on the left."></textarea>
-            <div class="hint">Enter sends. Shift+Enter adds a new line. Each turn lists the session, model, and tool steps. During a quote, type cancel or use Cancel quote.</div>
+            <div class="hint">Enter sends. Shift+Enter adds a new line. Each turn explains the router steps in plain language. Expand technical details if you want the raw JSON. During a quote, type cancel or use Cancel quote.</div>
           </div>
           <button class="send" id="send" type="submit">Send</button>
         </form>
       </main>
     </div>
 
+    <div class="view accounts" id="accountsView">
+      <div class="accounts-page">
+        <h1>Accounts</h1>
+        <p class="sub">Create a company account, review the book of accounts, then create a quote. Product and plan suggestions come from the recommendation models after you pick an account.</p>
+        <div class="accounts-grid">
+          <div>
+            <section class="accounts-form">
+              <h2>Create account</h2>
+              <label>Company name<input id="newAccountName" type="text" placeholder="Cedar Market"></label>
+              <label>Type
+                <select id="newAccountType">
+                  <option value="retail">retail</option>
+                  <option value="healthcare">healthcare</option>
+                  <option value="enterprise">enterprise</option>
+                </select>
+              </label>
+              <label>Region
+                <select id="newAccountRegion">
+                  <option value="west">west</option>
+                  <option value="east">east</option>
+                  <option value="north">north</option>
+                  <option value="south">south</option>
+                </select>
+              </label>
+              <button class="send" id="createAccountBtn" type="button">Save account</button>
+              <div id="accountFormMsg"></div>
+            </section>
+          </div>
+          <section>
+            <div class="controls" style="justify-content:space-between; margin-bottom:10px">
+              <h2 style="margin:0">All accounts</h2>
+              <label>Type
+                <select id="accountTypeFilter">
+                  <option value="">Any</option>
+                  <option value="retail">retail</option>
+                  <option value="healthcare">healthcare</option>
+                  <option value="enterprise">enterprise</option>
+                </select>
+              </label>
+            </div>
+            <div class="accounts-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th><th>Company</th><th>Type</th><th>Region</th><th>Avg GB/day</th><th>Purchases</th><th>Plan</th>
+                  </tr>
+                </thead>
+                <tbody id="accountsBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <section class="quote-panel quote-workspace">
+          <h2>Create quote</h2>
+          <p class="muted">Choose an account to see similar companies, who already uses each product or plan, and a similarity chart.</p>
+          <button class="send" id="startQuoteBtn" type="button" style="margin-top:10px; min-height:40px">Create quote</button>
+          <div id="quoteBox" hidden>
+            <label style="margin-top:12px">Account
+              <select id="quoteAccount"></select>
+            </label>
+            <div id="quoteRecs" class="muted">Select an account to see recommendations.</div>
+            <label>Quantity<input id="quoteQty" type="number" min="1" value="1"></label>
+            <button class="send" id="saveQuoteBtn" type="button" disabled>Save quote</button>
+            <div id="quoteFormMsg"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <div class="view data" id="dataView">
       <aside>
         <h1>Datastore</h1>
-        <p class="sub">Browse the rows behind the suggested requests. Query data and billing metrics use separate stores.</p>
+        <p class="sub">Browse CRM accounts, usage, products, and quotes, plus the billing tables behind governed metrics.</p>
         <h2>Stores</h2>
         <div id="storeCards"></div>
         <h2>Lookups</h2>
@@ -532,18 +1354,298 @@
       </div>
     </div>
 
+    <div class="view observe" id="observeView">
+      <div class="observe-page">
+        <div class="observe-head">
+          <div>
+            <h1>Observability</h1>
+            <p class="sub">Live model serving, router flows, tool use, and recent turns. This page refreshes every 2 seconds.</p>
+          </div>
+          <div class="live-pill"><span class="dot ready"></span><span id="observeLive">Waiting for first sample…</span></div>
+        </div>
+        <div class="alert-list" id="observeAlerts"></div>
+        <div class="model-strip" id="observeModel"></div>
+        <div class="path-live" id="observePath"></div>
+        <div class="kpi-grid" id="observeKpis"></div>
+        <div class="meter-grid" id="observeMeters"></div>
+        <div class="observe-grid">
+          <section class="observe-card">
+            <h3>End-to-end latency, recent turns</h3>
+            <div class="spark" id="observeLatency"></div>
+          </section>
+          <section class="observe-card">
+            <h3>GPU utilization and KV cache</h3>
+            <div class="spark" id="observeGpu"></div>
+            <div class="spark-legend"><span><i style="background:#8a4b12"></i>GPU util</span><span><i style="background:#0f5f6b"></i>KV cache</span></div>
+          </section>
+          <section class="observe-card">
+            <h3>Token throughput</h3>
+            <div class="spark" id="observeTokens"></div>
+            <div class="spark-legend"><span><i style="background:#3d5a80"></i>Prompt tok/s</span><span><i style="background:#2d7a46"></i>Output tok/s</span></div>
+          </section>
+          <section class="observe-card">
+            <h3>Queue depth</h3>
+            <div class="spark" id="observeQueue"></div>
+            <div class="spark-legend"><span><i style="background:#8d2f2f"></i>Running + waiting</span></div>
+          </section>
+          <section class="observe-card">
+            <h3>Live flows</h3>
+            <div class="bar-list" id="observeFlows"></div>
+          </section>
+          <section class="observe-card">
+            <h3>Tool calls</h3>
+            <div class="bar-list" id="observeTools"></div>
+          </section>
+          <section class="observe-card">
+            <h3>Router flags</h3>
+            <div class="bar-list" id="observeFlags"></div>
+          </section>
+          <section class="observe-card">
+            <h3>Flow latency</h3>
+            <div class="bar-list" id="observeFlowLatency"></div>
+          </section>
+        </div>
+        <section class="observe-card" style="margin-top:16px">
+          <h3>Recent turns</h3>
+          <div class="arch-table-wrap">
+            <table class="event-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Status</th>
+                  <th>Flow</th>
+                  <th>Tenant</th>
+                  <th>Request</th>
+                  <th>Tools</th>
+                  <th>Latency</th>
+                  <th>Flags</th>
+                </tr>
+              </thead>
+              <tbody id="observeEvents"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="observe-card" style="margin-top:16px">
+          <h3>Saved model evaluations</h3>
+          <div class="eval-grid" id="observeEvals"></div>
+        </section>
+        <section class="observe-card" style="margin-top:16px">
+          <h3>Serving model eval groups</h3>
+          <div class="bar-list" id="observeEvalGroups"></div>
+        </section>
+      </div>
+    </div>
+
     <div class="view arch" id="archView">
       <div class="arch-page">
         <h1>Architecture</h1>
-        <p class="sub" id="archSummary">The model chooses a tool and explains the returned values. The router executes every tool and injects the session tenant.</p>
+        <p class="sub" id="archSummary">The model chooses a tool and explains the returned values. The router executes every tool, injects the session tenant, and records live observability.</p>
         <p class="arch-status" id="archStatus">Checking model server…</p>
+
+        <section class="arch-section">
+          <h2>Request path</h2>
+          <div class="path-board" role="img" aria-labelledby="pathVisualTitle pathVisualDesc">
+            <p class="path-kicker" id="pathVisualTitle">The SLM is the entry point. It chooses a tool. Forecast and recommendation tools call trained models. Observability questions call the live collectors.</p>
+            <p id="pathVisualDesc" hidden>A circle marks the SLM. Hexagons mark tools. A diamond marks the forecast model. Circles mark the recommenders and collectors. Cylinders mark data stores.</p>
+            <p class="path-layer-label">1 · Entry</p>
+            <div class="slm-orb">
+              <strong>SLM</strong>
+              <span>router-slm</span>
+              <em>chooses the tool</em>
+            </div>
+            <div class="path-stem" aria-hidden="true"></div>
+            <div class="path-fork" aria-hidden="true"></div>
+            <p class="path-layer-label" style="margin-top:12px">2 · Tools, then 3 · algorithms and stores</p>
+            <div class="path-columns">
+              <article class="path-col">
+                <h3>Forecast</h3>
+                <div class="hex-tool">
+                  <strong>forecast_usage</strong>
+                  <span>account and horizon</span>
+                </div>
+                <div class="path-down" aria-hidden="true">↓</div>
+                <div class="algo-diamond-wrap">
+                  <div class="algo-diamond">
+                    <div class="algo-shape">
+                      <strong>Forecast model</strong>
+                      <span>GradientBoostingRegressor</span>
+                    </div>
+                  </div>
+                </div>
+                <p class="muted">Predicts GB and a low / medium / high band.</p>
+              </article>
+              <article class="path-col">
+                <h3>Recommendations</h3>
+                <div class="hex-tool">
+                  <strong>recommend_products</strong>
+                  <span>similar-account purchases</span>
+                </div>
+                <div class="hex-tool">
+                  <strong>recommend_<br>subscription_plan</strong>
+                  <span>similar-account plans</span>
+                </div>
+                <div class="path-down" aria-hidden="true">↓</div>
+                <div class="algo-circle">
+                  <strong>Product recommender</strong>
+                  <span>NearestNeighbors</span>
+                </div>
+                <div class="algo-circle">
+                  <strong>Plan recommender</strong>
+                  <span>NearestNeighbors</span>
+                </div>
+              </article>
+              <article class="path-col">
+                <h3>Data, metrics, and quotes</h3>
+                <div class="hex-tool">
+                  <strong>query_data</strong>
+                  <span>usage and accounts</span>
+                </div>
+                <div class="hex-tool">
+                  <strong>list_metrics</strong>
+                  <span>metric catalog</span>
+                </div>
+                <div class="hex-tool">
+                  <strong>get_metric</strong>
+                  <span>governed billing numbers</span>
+                </div>
+                <div class="hex-tool">
+                  <strong>transaction_agent</strong>
+                  <span>quote handoff</span>
+                </div>
+                <div class="path-down" aria-hidden="true">↓</div>
+                <div class="store-cyl">
+                  <strong>crm.sqlite</strong>
+                  <span>accounts, usage, quotes</span>
+                </div>
+                <div class="metric-hex">
+                  <strong>MetricFlow</strong>
+                  <span>dbt metrics, tenant injected</span>
+                </div>
+                <div class="quote-pill">
+                  <strong>Quote agent</strong>
+                  <span>writes after confirm</span>
+                </div>
+              </article>
+              <article class="path-col">
+                <h3>Observability</h3>
+                <div class="hex-tool">
+                  <strong>get_observability</strong>
+                  <span>serving, queues, GPU</span>
+                </div>
+                <div class="path-down" aria-hidden="true">↓</div>
+                <div class="algo-circle">
+                  <strong>vLLM metrics</strong>
+                  <span>TTFT, tokens, queue</span>
+                </div>
+                <div class="algo-circle">
+                  <strong>GPU and host</strong>
+                  <span>VRAM, RAM, disk</span>
+                </div>
+                <div class="store-cyl">
+                  <strong>observe.sqlite</strong>
+                  <span>events and samples</span>
+                </div>
+                <div class="quote-pill">
+                  <strong>Live dashboard</strong>
+                  <span>Observability tab, 2s refresh</span>
+                </div>
+              </article>
+            </div>
+            <div class="path-legend">
+              <span><i class="shape-dot"></i>SLM entry</span>
+              <span><i class="shape-hex"></i>Tool</span>
+              <span><i class="shape-diamond"></i>Forecast model</span>
+              <span><i class="shape-dot" style="background:#e4f1f2;border-color:#0f5f6b"></i>Recommender or collector</span>
+              <span><i class="shape-cyl"></i>Data store</span>
+              <span><i class="shape-pill"></i>Quote agent or dashboard</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="arch-section">
+          <h2>Deployment architecture</h2>
+          <div class="deploy-board" id="deployBoard">
+            <p class="path-kicker">This host runs the model server and the tester UI. Sizes and memory below are read from the live machine.</p>
+            <div class="deploy-host">
+              <div class="host-orb">
+                <strong id="deployHostName">host</strong>
+                <span id="deployHostOs">Linux host</span>
+              </div>
+              <div>
+                <p id="deployHostLine">Collecting compute, memory, and disk…</p>
+                <div class="deploy-meters">
+                  <div class="meter"><span>GPU VRAM</span><div class="meter-bar gpu"><i id="deployGpuBar" style="width:0%"></i></div><span id="deployGpuMeter">—</span></div>
+                  <div class="meter"><span>Host RAM</span><div class="meter-bar"><i id="deployRamBar" style="width:0%"></i></div><span id="deployRamMeter">—</span></div>
+                  <div class="meter"><span>Disk</span><div class="meter-bar disk"><i id="deployDiskBar" style="width:0%"></i></div><span id="deployDiskMeter">—</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="deploy-grid">
+              <article class="deploy-col">
+                <h3>Compute</h3>
+                <div class="gpu-diamond-wrap">
+                  <div class="gpu-diamond">
+                    <div class="algo-shape">
+                      <strong id="deployGpuName">GPU</strong>
+                      <span id="deployGpuDetail">VRAM</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="cpu-circle">
+                  <strong id="deployCpuCount">CPU</strong>
+                  <span id="deployCpuModel">processor</span>
+                </div>
+              </article>
+              <article class="deploy-col">
+                <h3>Services</h3>
+                <div class="svc-hex">
+                  <strong>vLLM</strong>
+                  <span id="deployVllm">port 8000</span>
+                </div>
+                <div class="svc-circle">
+                  <strong>Tester UI</strong>
+                  <span id="deployUi">port 8501</span>
+                </div>
+                <div class="quote-pill">
+                  <strong id="deployModelName">router-slm</strong>
+                  <span id="deployModelDetail">active model</span>
+                </div>
+              </article>
+              <article class="deploy-col">
+                <h3>Storage</h3>
+                <div class="deploy-cyl">
+                  <strong>Model weights</strong>
+                  <span id="deployWeights">local checkpoints</span>
+                </div>
+                <div class="deploy-cyl">
+                  <strong>App data</strong>
+                  <span id="deployStores">CRM, billing, models, observe</span>
+                </div>
+                <div class="deploy-cyl">
+                  <strong>Python envs</strong>
+                  <span id="deployVenvs">.venv and .venv-dbt</span>
+                </div>
+              </article>
+            </div>
+            <div class="arch-table-wrap deploy-size-table">
+              <table>
+                <thead>
+                  <tr><th>Item</th><th>Role</th><th>Size</th></tr>
+                </thead>
+                <tbody id="deploySizeBody">
+                  <tr><td colspan="3">Loading deployment sizes…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
 
         <section class="arch-section">
           <h2>System architecture</h2>
           <div class="arch-diagram">
-            <svg viewBox="0 0 900 760" role="img" aria-labelledby="archDiagramTitle archDiagramDesc">
+            <svg viewBox="0 0 900 980" role="img" aria-labelledby="archDiagramTitle archDiagramDesc">
               <title id="archDiagramTitle">SLM router system architecture</title>
-              <desc id="archDiagramDesc">Clients send requests to the router. The router talks to the model, then runs tools against live stores or mock backends.</desc>
+              <desc id="archDiagramDesc">Clients send requests to the router. The router talks to the model, then runs tools against live stores, trained models, and observability collectors.</desc>
               <defs>
                 <marker id="arrowHead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
                   <path d="M0,0 L8,4 L0,8 Z" fill="#1d2430"></path>
@@ -580,44 +1682,66 @@
               <text x="730" y="264" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">get_metric</text>
               <text x="730" y="286" text-anchor="middle" font-size="12" fill="#5d6775">live MetricFlow</text>
 
-              <rect x="40" y="322" width="260" height="70" rx="10" fill="#f8ead8" stroke="#8a4b12"></rect>
-              <text x="170" y="350" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">forecast_revenue</text>
-              <text x="170" y="372" text-anchor="middle" font-size="12" fill="#5d6775">mock formula</text>
-              <rect x="320" y="322" width="260" height="70" rx="10" fill="#f8ead8" stroke="#8a4b12"></rect>
-              <text x="450" y="350" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">simulate_price_change</text>
-              <text x="450" y="372" text-anchor="middle" font-size="12" fill="#5d6775">mock formula</text>
-              <rect x="600" y="322" width="260" height="70" rx="10" fill="#f8ead8" stroke="#8a4b12"></rect>
-              <text x="730" y="350" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">transaction_agent</text>
-              <text x="730" y="372" text-anchor="middle" font-size="12" fill="#5d6775">mock quote agent</text>
+              <rect x="40" y="322" width="260" height="70" rx="10" fill="#dcefe3" stroke="#2d7a46"></rect>
+              <text x="170" y="350" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">forecast_usage</text>
+              <text x="170" y="372" text-anchor="middle" font-size="12" fill="#5d6775">trained model</text>
+              <rect x="320" y="322" width="260" height="70" rx="10" fill="#dcefe3" stroke="#2d7a46"></rect>
+              <text x="450" y="350" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">recommend_products</text>
+              <text x="450" y="372" text-anchor="middle" font-size="12" fill="#5d6775">trained model</text>
+              <rect x="600" y="322" width="260" height="70" rx="10" fill="#dcefe3" stroke="#2d7a46"></rect>
+              <text x="730" y="350" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">recommend_subscription_plan</text>
+              <text x="730" y="372" text-anchor="middle" font-size="12" fill="#5d6775">trained model</text>
 
-              <line x1="450" y1="392" x2="450" y2="428" stroke="#1d2430" marker-end="url(#arrowHead)"></line>
-              <text x="466" y="416" font-size="12" fill="#5d6775">tools read these backends</text>
+              <rect x="40" y="408" width="260" height="70" rx="10" fill="#dcefe3" stroke="#2d7a46"></rect>
+              <text x="170" y="436" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">get_observability</text>
+              <text x="170" y="458" text-anchor="middle" font-size="12" fill="#5d6775">live serving and queues</text>
+              <rect x="320" y="408" width="260" height="70" rx="10" fill="#dcefe3" stroke="#2d7a46"></rect>
+              <text x="450" y="436" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">transaction_agent</text>
+              <text x="450" y="458" text-anchor="middle" font-size="12" fill="#5d6775">quote agent</text>
 
-              <rect x="40" y="432" width="260" height="70" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
-              <text x="170" y="460" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">usage.sqlite</text>
-              <text x="170" y="482" text-anchor="middle" font-size="12" fill="#5d6775">historical seats and revenue</text>
-              <rect x="320" y="432" width="260" height="70" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
-              <text x="450" y="460" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">billing.duckdb</text>
-              <text x="450" y="482" text-anchor="middle" font-size="12" fill="#5d6775">metrics, tenant injected</text>
-              <rect x="600" y="432" width="260" height="70" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
-              <text x="730" y="460" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">mock backends</text>
-              <text x="730" y="482" text-anchor="middle" font-size="12" fill="#5d6775">forecast, what-if, quote</text>
+              <line x1="450" y1="478" x2="450" y2="514" stroke="#1d2430" marker-end="url(#arrowHead)"></line>
+              <text x="466" y="502" font-size="12" fill="#5d6775">tools read these backends</text>
 
-              <rect x="40" y="528" width="820" height="208" rx="12" fill="#f7f3ea" stroke="#d9d1c3"></rect>
-              <text x="60" y="560" font-size="15" font-weight="600" fill="#1d2430">Quote handoff</text>
-              <rect x="60" y="580" width="180" height="56" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
-              <text x="150" y="614" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">Router</text>
-              <line x1="240" y1="608" x2="292" y2="608" stroke="#1d2430" marker-end="url(#arrowHead)"></line>
-              <rect x="296" y="580" width="220" height="56" rx="10" fill="#f8ead8" stroke="#8a4b12"></rect>
-              <text x="406" y="604" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">transaction_agent</text>
-              <text x="406" y="622" text-anchor="middle" font-size="12" fill="#5d6775">handoff</text>
-              <line x1="516" y1="608" x2="568" y2="608" stroke="#1d2430" marker-end="url(#arrowHead)"></line>
-              <rect x="572" y="580" width="260" height="56" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
-              <text x="702" y="604" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">Mock quote agent</text>
-              <text x="702" y="622" text-anchor="middle" font-size="12" fill="#5d6775">asks fields, confirms write</text>
-              <text x="60" y="668" font-size="13" fill="#1d2430">Later messages stay with the quote agent until confirm, cancel, or a topic switch.</text>
-              <text x="60" y="692" font-size="13" fill="#1d2430">Cancel returns control to the main router. A confirmed quote returns Q-10042.</text>
-              <text x="60" y="716" font-size="13" fill="#1d2430">The model chooses the tool. The router executes it and injects the session tenant.</text>
+              <rect x="40" y="518" width="195" height="70" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
+              <text x="137" y="546" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">crm.sqlite</text>
+              <text x="137" y="568" text-anchor="middle" font-size="12" fill="#5d6775">accounts, usage, products</text>
+              <rect x="250" y="518" width="195" height="70" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
+              <text x="347" y="546" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">billing.duckdb</text>
+              <text x="347" y="568" text-anchor="middle" font-size="12" fill="#5d6775">metrics, tenant injected</text>
+              <rect x="460" y="518" width="195" height="70" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
+              <text x="557" y="546" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">crm_models</text>
+              <text x="557" y="568" text-anchor="middle" font-size="12" fill="#5d6775">forecast and recommenders</text>
+              <rect x="670" y="518" width="190" height="70" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
+              <text x="765" y="546" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2430">observe.sqlite</text>
+              <text x="765" y="568" text-anchor="middle" font-size="12" fill="#5d6775">events, GPU, vLLM metrics</text>
+
+              <rect x="40" y="614" width="820" height="118" rx="12" fill="#e4f1f2" stroke="#0f5f6b"></rect>
+              <text x="60" y="646" font-size="15" font-weight="600" fill="#1d2430">Observability</text>
+              <rect x="60" y="662" width="180" height="50" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
+              <text x="150" y="692" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">Collectors</text>
+              <line x1="240" y1="687" x2="292" y2="687" stroke="#1d2430" marker-end="url(#arrowHead)"></line>
+              <rect x="296" y="662" width="220" height="50" rx="10" fill="#dcefe3" stroke="#2d7a46"></rect>
+              <text x="406" y="692" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">get_observability</text>
+              <line x1="516" y1="687" x2="568" y2="687" stroke="#1d2430" marker-end="url(#arrowHead)"></line>
+              <rect x="572" y="662" width="260" height="50" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
+              <text x="702" y="692" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">Live dashboard</text>
+              <text x="60" y="722" font-size="13" fill="#1d2430">Infra questions call get_observability. The dashboard polls /api/observe every 2 seconds.</text>
+
+              <rect x="40" y="752" width="820" height="208" rx="12" fill="#f7f3ea" stroke="#d9d1c3"></rect>
+              <text x="60" y="784" font-size="15" font-weight="600" fill="#1d2430">Quote handoff</text>
+              <rect x="60" y="804" width="180" height="56" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
+              <text x="150" y="838" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">Router</text>
+              <line x1="240" y1="832" x2="292" y2="832" stroke="#1d2430" marker-end="url(#arrowHead)"></line>
+              <rect x="296" y="804" width="220" height="56" rx="10" fill="#f8ead8" stroke="#8a4b12"></rect>
+              <text x="406" y="828" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">transaction_agent</text>
+              <text x="406" y="846" text-anchor="middle" font-size="12" fill="#5d6775">handoff</text>
+              <line x1="516" y1="832" x2="568" y2="832" stroke="#1d2430" marker-end="url(#arrowHead)"></line>
+              <rect x="572" y="804" width="260" height="56" rx="10" fill="#fffdf8" stroke="#1d2430"></rect>
+              <text x="702" y="828" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2430">Quote agent</text>
+              <text x="702" y="846" text-anchor="middle" font-size="12" fill="#5d6775">asks fields, confirms write</text>
+              <text x="60" y="892" font-size="13" fill="#1d2430">Later messages stay with the quote agent until confirm, cancel, or a topic switch.</text>
+              <text x="60" y="916" font-size="13" fill="#1d2430">Cancel returns control to the main router. A confirmed quote is stored in the CRM quotes table.</text>
+              <text x="60" y="940" font-size="13" fill="#1d2430">The model chooses the tool. The router executes it, injects the tenant, and records the turn.</text>
             </svg>
           </div>
           <div class="arch-legend">
@@ -785,8 +1909,12 @@
       busy: false,
       agentActive: false,
       datastore: null,
-      storeId: "query",
-      table: "usage_monthly",
+      storeId: "crm",
+      table: "accounts",
+      accounts: [],
+      quoteProduct: null,
+      quotePlan: null,
+      observeTimer: null,
       filters: {},
       offset: 0,
       limit: 50,
@@ -811,13 +1939,20 @@
       if (empty) empty.remove();
     }
 
+    function readableReply(text) {
+      return String(text || "")
+        .replace(/\*\*(.*?)\*\*/g, "$1")
+        .replace(/^\s*[\*\-]\s+/gm, "• ")
+        .replace(/`([^`]+)`/g, "$1");
+    }
+
     function addBubble(kind, text, meta) {
       clearEmpty();
       const wrap = document.createElement("div");
-      wrap.className = "turn";
+      wrap.className = "turn arrive";
       const bubble = document.createElement("div");
       bubble.className = `bubble ${kind}`;
-      bubble.textContent = text;
+      bubble.textContent = kind.startsWith("assistant") ? readableReply(text) : text;
       wrap.appendChild(bubble);
       if (meta) {
         const metaEl = document.createElement("div");
@@ -827,51 +1962,567 @@
       }
       transcript.appendChild(wrap);
       transcript.scrollTop = transcript.scrollHeight;
+      return wrap;
     }
 
-    function addOperationCard(operation) {
+    const WAIT_LINES = [
+      "Reading your request.",
+      "Asking the model which tool to use.",
+      "Running the tool and waiting for the result.",
+      "Writing the reply from the returned values.",
+    ];
+    let waitTimer = null;
+    let waitIndex = 0;
+
+    function setSendBusy(busy) {
+      sendBtn.disabled = busy;
+      messageBox.disabled = busy;
+      sendBtn.innerHTML = busy
+        ? '<span class="btn-wait"><span class="spinner" aria-hidden="true"></span>Waiting</span>'
+        : "Send";
+    }
+
+    function stopWaitCycle() {
+      if (waitTimer) {
+        clearInterval(waitTimer);
+        waitTimer = null;
+      }
+    }
+
+    function startWaitCycle() {
+      stopWaitCycle();
+      waitIndex = 0;
+      waitTimer = setInterval(() => {
+        waitIndex = (waitIndex + 1) % WAIT_LINES.length;
+        const line = document.getElementById("pendingWaitLine");
+        if (line) line.textContent = WAIT_LINES[waitIndex];
+      }, 1400);
+    }
+
+    const HORIZON_LABELS = {
+      next_week: "next week",
+      next_month: "next month",
+      next_3_months: "the next 3 months",
+    };
+
+    function prettyLabel(value) {
+      return String(value || "").replaceAll("_", " ");
+    }
+
+    function prettyHorizon(value) {
+      return HORIZON_LABELS[value] || prettyLabel(value);
+    }
+
+    function joinList(items) {
+      const clean = (items || []).filter(Boolean);
+      if (!clean.length) return "";
+      if (clean.length === 1) return clean[0];
+      if (clean.length === 2) return `${clean[0]} and ${clean[1]}`;
+      return `${clean.slice(0, -1).join(", ")}, and ${clean[clean.length - 1]}`;
+    }
+
+    function similarAccountNames(accounts) {
+      return (accounts || []).map((item) => (typeof item === "string" ? item : item.name)).filter(Boolean);
+    }
+
+    function similarityChartHtml(accountName, similarAccounts) {
+      const rows = [
+        { name: accountName || "This account", similarity: 100, target: true, detail: "this account" },
+        ...(similarAccounts || []).map((item) => ({
+          name: item.name || item.account_id || item,
+          similarity: Number(item.similarity || 0),
+          target: false,
+          detail: item.avg_daily_gb != null ? `${item.similarity}% · ${item.avg_daily_gb} GB/day` : `${item.similarity || 0}%`,
+        })),
+      ];
+      return `<div class="sim-chart">
+        <h3>Account similarity</h3>
+        ${rows.map((row) => `
+          <div class="sim-row${row.target ? " target" : ""}">
+            <span>${escapeHtml(row.name)}</span>
+            <div class="sim-bar"><i style="width:${Math.max(4, Math.min(100, row.similarity))}%"></i></div>
+            <span>${escapeHtml(row.target ? "100%" : `${row.similarity}%`)}</span>
+          </div>`).join("")}
+      </div>`;
+    }
+
+    function usedByHtml(item) {
+      const users = item.used_by || [];
+      if (!users.length) return `<div class="used-by">No other accounts use this yet.</div>`;
+      const extra = item.used_by_count > users.length ? ` +${item.used_by_count - users.length} more` : "";
+      return `<div class="used-by">Used by ${item.used_by_count} account${item.used_by_count === 1 ? "" : "s"}:
+        ${users.map((user) => `<span class="used-chip${user.similar ? " similar" : ""}">${escapeHtml(user.name)}</span>`).join("")}${extra}
+      </div>`;
+    }
+
+    function filterPhrase(filters) {
+      if (!filters || typeof filters !== "object") return "";
+      const bits = [];
+      if (filters.account_name) bits.push(filters.account_name);
+      if (filters.account_id) bits.push(filters.account_id);
+      if (filters.customer) bits.push(filters.customer);
+      if (filters.account_type) bits.push(`${filters.account_type} accounts`);
+      if (filters.region) bits.push(`the ${filters.region} region`);
+      if (filters.start_date || filters.end_date) {
+        bits.push(`from ${filters.start_date || "the start"} to ${filters.end_date || "the latest day"}`);
+      }
+      return bits.length ? ` for ${joinList(bits)}` : "";
+    }
+
+    function describeToolChoice(name) {
+      if (name === "query_data") return "I selected the CRM data tool for historical usage or the account list.";
+      if (name === "forecast_usage") return "I selected the usage forecast tool because this asks what usage will look like next.";
+      if (name === "recommend_products") return "I selected the product recommendation tool.";
+      if (name === "recommend_subscription_plan") return "I selected the subscription plan recommendation tool.";
+      if (name === "get_metric") return "I selected the governed metric tool for a billing number.";
+      if (name === "list_metrics") return "I selected the metric catalog so I can name the available billing metrics.";
+      if (name === "transaction_agent") return "I handed this quote request to the quote agent.";
+      if (name === "get_observability") return "I selected the observability tool for live serving, queue, or infra numbers.";
+      if (name === "find_usage_spikes") return "I selected the usage spike tool because this asks about unusual jumps in billing usage.";
+      return `I selected the ${name} tool.`;
+    }
+
+    function describeToolRun(name, args) {
+      args = args || {};
+      if (name === "query_data") {
+        const kind = args.question_type === "accounts"
+          ? "the account list"
+          : args.question_type === "usage_rows"
+            ? "recent daily usage rows"
+            : "total internet usage in GB";
+        return `I looked up ${kind}${filterPhrase(args.filters)}.`;
+      }
+      if (name === "forecast_usage") {
+        return `I ran the usage forecast for ${args.account || "the account"} over ${prettyHorizon(args.horizon)}.`;
+      }
+      if (name === "recommend_products") {
+        return `I asked the product recommender for suggestions for ${args.account || "the account"}.`;
+      }
+      if (name === "recommend_subscription_plan") {
+        return `I asked the plan recommender for a subscription plan for ${args.account || "the account"}.`;
+      }
+      if (name === "get_metric") {
+        const metric = prettyLabel(args.metric || "the metric");
+        const range = args.time_range ? ` for ${prettyLabel(args.time_range)}` : "";
+        const group = Array.isArray(args.group_by) && args.group_by.length
+          ? `, grouped by ${args.group_by.map(prettyLabel).join(" and ")}`
+          : "";
+        return `I ran ${metric}${filterPhrase(args.filters)}${range}${group}. The router applied the session tenant.`;
+      }
+      if (name === "list_metrics") return "I loaded the governed metric names and definitions.";
+      if (name === "transaction_agent") return "The quote agent continued the quote conversation.";
+      if (name === "get_observability") return `I read live observability for ${args.topic || "all"}.`;
+      if (name === "find_usage_spikes") return `I checked for usage spikes over ${args.time_range || "the requested period"}.`;
+      return `I ran ${name}.`;
+    }
+
+    function describeMetricRows(result) {
+      const rows = [...(result.rows || [])].sort((left, right) =>
+        String(left.month || left.day || "").localeCompare(String(right.month || right.day || ""))
+      );
+      if (!rows.length) return "The metric tool returned no rows.";
+      if (rows.length === 1 && rows[0].value != null && Object.keys(rows[0]).length === 1) {
+        return `The metric tool returned ${rows[0].value}.`;
+      }
+      const bits = rows.slice(0, 6).map((row) => {
+        const dims = Object.entries(row)
+          .filter(([key]) => key !== "value")
+          .map(([key, value]) => `${prettyLabel(key)} ${value}`);
+        return dims.length ? `${dims.join(", ")}: ${row.value}` : String(row.value);
+      });
+      const extra = rows.length > bits.length ? ` Showing ${bits.length} of ${rows.length} rows.` : "";
+      return `The metric tool returned ${joinList(bits)}.${extra}`;
+    }
+
+    function describeToolResult(name, result) {
+      result = result || {};
+      if (result.error) return `The tool returned an error: ${result.error}`;
+      if (name === "query_data") {
+        if (result.question_type === "usage_gb") {
+          return `The CRM store returned ${result.value} ${result.unit || "GB"} from ${result.row_count} daily rows.`;
+        }
+        if (result.question_type === "accounts") {
+          const names = (result.rows || []).slice(0, 5).map((row) => row.name);
+          const extra = result.truncated ? ` Showing ${names.length} of ${result.row_count}.` : "";
+          return `The CRM store returned ${result.row_count} accounts${names.length ? `: ${joinList(names)}` : ""}.${extra}`;
+        }
+        if (result.question_type === "usage_rows") {
+          const shown = (result.rows || []).length;
+          return `The CRM store returned ${result.row_count} daily usage rows${result.truncated ? `, showing the latest ${shown}` : ""}.`;
+        }
+      }
+      if (name === "forecast_usage") {
+        return `The forecast model predicted ${result.predicted_usage_gb} GB for ${result.account_name} from ${result.start_date} to ${result.end_date}. The usage band is ${result.usage_band}.`;
+      }
+      if (name === "recommend_products") {
+        const names = (result.recommendations || []).map((item) => item.name);
+        const similar = similarAccountNames(result.similar_accounts);
+        const used = (result.recommendations || [])[0]?.used_by_names || [];
+        const similarBit = similar.length ? ` Closest accounts: ${joinList(similar)}.` : "";
+        const usedBit = used.length ? ` ${names[0]} is already used by ${joinList(used)}.` : "";
+        return `The product recommender suggested ${joinList(names) || "no products"} for ${result.account_name}.${similarBit}${usedBit}`;
+      }
+      if (name === "recommend_subscription_plan") {
+        const names = (result.recommendations || []).map((item) => item.name);
+        const similar = similarAccountNames(result.similar_accounts);
+        const used = (result.recommendations || [])[0]?.used_by_names || [];
+        const similarBit = similar.length ? ` Closest accounts: ${joinList(similar)}.` : "";
+        const usedBit = used.length ? ` ${names[0]} is already used by ${joinList(used)}.` : "";
+        return `The plan recommender suggested ${joinList(names) || "no plans"} for ${result.account_name}.${similarBit}${usedBit}`;
+      }
+      if (name === "get_metric") return describeMetricRows(result);
+      if (name === "list_metrics") {
+        const names = (result.metrics || []).map((item) => prettyLabel(item.name));
+        return `The catalog lists ${joinList(names) || "no metrics"}.`;
+      }
+      if (name === "get_observability") {
+        const serving = result.serving || {};
+        const queues = result.queues || {};
+        const gpu = result.gpu || {};
+        const bits = [];
+        if (serving.ready != null) bits.push(serving.ready ? "the model server is ready" : "the model server is down");
+        if (queues.requests_waiting != null) bits.push(`${queues.requests_waiting} requests waiting`);
+        if (gpu.memory_used_mib != null) bits.push(`${gpu.memory_used_mib} MiB GPU memory`);
+        if (serving.avg_ttft_ms != null) bits.push(`TTFT ${serving.avg_ttft_ms} ms`);
+        return bits.length ? `The observability tool returned ${joinList(bits)}.` : "The observability tool returned live serving numbers.";
+      }
+      if (name === "transaction_agent") {
+        if (result.status === "completed" && result.quote_id) {
+          return `The quote agent saved quote ${result.quote_id}.`;
+        }
+        if (result.status === "cancelled") return "The quote agent cancelled the quote and returned control to the main router.";
+        if ((result.missing_fields || []).length) {
+          return `The quote agent still needs ${joinList(result.missing_fields.map(prettyLabel))}.`;
+        }
+        return "The quote agent replied with the next quote step.";
+      }
+      return "The tool returned a result.";
+    }
+
+    function narrateOperations(data) {
+      const steps = [];
+      const operations = data.operations || [];
+      if (!operations.length) {
+        for (const call of data.tool_calls || []) {
+          steps.push(describeToolChoice(call.name));
+          steps.push(describeToolRun(call.name, call.arguments));
+          steps.push(describeToolResult(call.name, call.result));
+        }
+        if (!steps.length) steps.push("I answered from the conversation without calling a tool.");
+        steps.push("I used the returned information to write the answer below.");
+        return steps;
+      }
+
+      let sawTool = false;
+      for (const operation of operations) {
+        if (operation.step === "session") {
+          const quote = operation.agent_active ? " A quote is already in progress." : "";
+          steps.push(`I am answering in ${operation.tenant_id || "this tenant"}.${quote}`);
+        } else if (operation.step === "model") {
+          const names = operation.tool_calls || [];
+          if (names.length) {
+            if (operation.text) steps.push(operation.text);
+            steps.push(names.length === 1 ? describeToolChoice(names[0]) : `I selected ${joinList(names)}.`);
+          } else if (sawTool) {
+            steps.push("I used the tool result to write the answer below.");
+          } else if (operation.text) {
+            steps.push("I answered from the conversation without calling a tool.");
+          }
+        } else if (operation.step === "tool") {
+          sawTool = true;
+          steps.push(describeToolRun(operation.name, operation.arguments));
+          steps.push(describeToolResult(operation.name, operation.result));
+        } else if (operation.step === "topic_check") {
+          steps.push(operation.about_quote
+            ? "I checked the open quote and this message still belongs to it."
+            : "I checked the open quote and this message is a different question.");
+        } else if (operation.step === "topic_switch") {
+          steps.push("I paused the quote and answered the new question with the main router.");
+        } else if (operation.step === "handoff") {
+          steps.push("The quote agent is now in control of this session.");
+        } else if (operation.step === "cancel") {
+          steps.push(operation.detail || "I cancelled the quote and returned to the main router.");
+        } else if (operation.step === "tenant_retry") {
+          steps.push(operation.detail || "I retried with the session tenant.");
+        }
+      }
+      if (!steps.length) steps.push("I finished this turn.");
+      return steps;
+    }
+
+    function clearPendingStory() {
+      stopWaitCycle();
+      document.getElementById("pendingStory")?.remove();
+      document.getElementById("pendingReply")?.remove();
+    }
+
+    function addPendingStory() {
+      clearEmpty();
+      clearPendingStory();
       const card = document.createElement("div");
-      card.className = "opcard";
-      const title = document.createElement("strong");
-      const bits = [operation.step];
-      if (operation.name) bits.push(operation.name);
-      if (operation.mock === true) bits.push("mock");
-      if (operation.mock === false) bits.push("live");
-      title.textContent = bits.join(" · ");
+      card.className = "story pending arrive";
+      card.id = "pendingStory";
+      const title = document.createElement("h2");
+      title.textContent = "Router steps";
+      const row = document.createElement("div");
+      row.className = "wait-row";
+      row.innerHTML = '<span class="spinner" aria-hidden="true"></span><span id="pendingWaitLine">Reading your request.</span><span class="wait-dots" aria-hidden="true"><span></span><span></span><span></span></span>';
       card.appendChild(title);
-      const pre = document.createElement("pre");
-      const payload = { ...operation };
-      delete payload.step;
-      pre.textContent = JSON.stringify(payload, null, 2);
-      card.appendChild(pre);
+      card.appendChild(row);
       transcript.appendChild(card);
+      const reply = document.createElement("div");
+      reply.className = "turn";
+      reply.id = "pendingReply";
+      reply.innerHTML = '<div class="bubble assistant waiting wait-row"><span class="spinner" aria-hidden="true"></span><span>Waiting for the reply…</span></div>';
+      transcript.appendChild(reply);
       transcript.scrollTop = transcript.scrollHeight;
+      startWaitCycle();
     }
 
-    function addToolCard(call) {
+    function addRouterStory(data) {
+      clearPendingStory();
       const card = document.createElement("div");
-      card.className = "toolcard";
-      const title = document.createElement("strong");
-      title.textContent = `Tool call: ${call.name}`;
+      card.className = "story arrive";
+      const title = document.createElement("h2");
+      title.textContent = "Router steps";
       card.appendChild(title);
+      const list = document.createElement("ol");
+      for (const step of narrateOperations(data)) {
+        const item = document.createElement("li");
+        item.textContent = step;
+        list.appendChild(item);
+      }
+      card.appendChild(list);
+      for (const call of data.tool_calls || []) {
+        if (!["recommend_products", "recommend_subscription_plan"].includes(call.name)) continue;
+        const result = call.result || {};
+        if (!(result.similar_accounts || []).length) continue;
+        const visual = document.createElement("div");
+        visual.innerHTML = similarityChartHtml(result.account_name, result.similar_accounts);
+        card.appendChild(visual.firstElementChild);
+      }
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Show technical details";
       const pre = document.createElement("pre");
       pre.textContent = JSON.stringify({
-        arguments: call.arguments || {},
-        result: call.result || {},
+        operations: data.operations || [],
+        tool_calls: data.tool_calls || [],
       }, null, 2);
-      card.appendChild(pre);
+      details.appendChild(summary);
+      details.appendChild(pre);
+      card.appendChild(details);
       transcript.appendChild(card);
       transcript.scrollTop = transcript.scrollHeight;
+    }
+
+    function barList(target, counts) {
+      const entries = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]);
+      const max = Math.max(1, ...entries.map((item) => item[1]));
+      target.innerHTML = entries.length
+        ? entries.map(([name, count]) => `
+            <div class="bar-row">
+              <span>${escapeHtml(name)}</span>
+              <div class="sim-bar"><i style="width:${Math.round(100 * count / max)}%"></i></div>
+              <span>${count}</span>
+            </div>`).join("")
+        : '<p class="muted">No live turns yet. Send a tester request to populate this.</p>';
+    }
+
+    function spark(target, values, color) {
+      const nums = values.filter((value) => value !== null && value !== undefined);
+      const max = Math.max(1, ...nums);
+      target.innerHTML = nums.length
+        ? nums.map((value) => `<i style="height:${Math.max(4, Math.round(68 * value / max))}%; background:${color}"></i>`).join("")
+        : "";
+    }
+
+    function dualSpark(target, left, right, leftColor, rightColor) {
+      const a = left.map((value) => Number(value || 0));
+      const b = right.map((value) => Number(value || 0));
+      const max = Math.max(1, ...a, ...b);
+      const count = Math.max(a.length, b.length);
+      target.innerHTML = count
+        ? Array.from({ length: count }, (_, index) => {
+            const leftH = Math.max(4, Math.round(68 * (a[index] || 0) / max));
+            const rightH = Math.max(4, Math.round(68 * (b[index] || 0) / max));
+            return `<span style="flex:1; display:flex; align-items:flex-end; gap:1px; height:100%"><i style="flex:1; height:${leftH}%; background:${leftColor}; border-radius:3px 3px 0 0"></i><i style="flex:1; height:${rightH}%; background:${rightColor}; border-radius:3px 3px 0 0"></i></span>`;
+          }).join("")
+        : "";
+    }
+
+    function meter(label, value, pct) {
+      const width = Math.max(0, Math.min(100, Number(pct || 0)));
+      return `<div class="meter"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><div class="sim-bar"><i style="width:${width}%"></i></div></div>`;
+    }
+
+    function renderObserve(data) {
+      const vllm = data.vllm || {};
+      const totals = data.totals || {};
+      const infra = data.infra || {};
+      const gpu = infra.gpu || {};
+      const memory = infra.memory || {};
+      const disk = infra.disk || {};
+      const model = data.model || {};
+      const rates = data.rates || {};
+      const last = data.last_event || {};
+      document.getElementById("observeLive").textContent =
+        `${model.display_name || "model"} · updated ${data.generated_at || ""}`;
+      document.getElementById("observeAlerts").innerHTML = (data.alerts || []).map((alert) =>
+        `<div class="alert ${escapeHtml(alert.level)}">${escapeHtml(alert.text)}</div>`
+      ).join("");
+      document.getElementById("observeModel").innerHTML = [
+        ["Serving", model.display_name || "—"],
+        ["API name", model.served_name || "—"],
+        ["Quantization", model.quantization || "none"],
+        ["Context", model.max_model_len ? `${model.max_model_len} tokens` : "—"],
+        ["Endpoint", model.api || "—"],
+        ["Last flow", last.flow || "—"],
+      ].map(([label, value]) => `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
+      const path = ["data", "forecast", "recommendation", "metrics", "spike", "quote", "observability", "topic_switch", "quote_cancel", "clarify"];
+      document.getElementById("observePath").innerHTML = path.map((name) =>
+        `<div class="path-chip${last.flow === name ? " active" : ""}">${escapeHtml(name.replace("_", " "))}<strong>${(data.flows || {})[name] || 0}</strong></div>`
+      ).join("");
+      const kpis = [
+        ["Model", vllm.ready ? "ready" : "down"],
+        ["Turns", totals.events ?? 0],
+        ["Last 5 min", totals.turns_5m ?? 0],
+        ["Success", totals.success_pct == null ? "—" : `${totals.success_pct}%`],
+        ["p50 latency", totals.p50_latency_ms == null ? "—" : `${totals.p50_latency_ms} ms`],
+        ["p95 latency", totals.p95_latency_ms == null ? "—" : `${totals.p95_latency_ms} ms`],
+        ["Running", vllm.requests_running ?? "—"],
+        ["Waiting", vllm.requests_waiting ?? "—"],
+        ["KV cache", vllm.kv_cache_pct == null ? "—" : `${vllm.kv_cache_pct}%`],
+        ["GPU VRAM", gpu.memory_used_mib ? `${gpu.memory_used_mib} MiB` : "—"],
+        ["GPU util", gpu.utilization == null ? "—" : `${gpu.utilization}%`],
+        ["TTFT", vllm.avg_ttft_ms == null ? "—" : `${vllm.avg_ttft_ms} ms`],
+        ["vLLM e2e", vllm.avg_e2e_ms == null ? "—" : `${vllm.avg_e2e_ms} ms`],
+        ["Prefix hits", vllm.prefix_hit_pct == null ? "—" : `${vllm.prefix_hit_pct}%`],
+        ["Prompt tok/s", rates.prompt_tps == null ? "—" : rates.prompt_tps],
+        ["Output tok/s", rates.generation_tps == null ? "—" : rates.generation_tps],
+        ["Prompt tokens", vllm.prompt_tokens ?? "—"],
+        ["Output tokens", vllm.generation_tokens ?? "—"],
+        ["Requests", vllm.request_success ?? "—"],
+        ["Parser calls", vllm.parser_calls ?? "—"],
+        ["Preemptions", vllm.preemptions ?? "—"],
+        ["Stores", Object.values(data.stores || {}).every(Boolean) ? "ready" : "missing"],
+      ];
+      document.getElementById("observeKpis").innerHTML = kpis.map(([label, value]) =>
+        `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value))}</strong></div>`
+      ).join("");
+      const services = infra.services || [];
+      document.getElementById("observeMeters").innerHTML = [
+        meter("GPU memory", gpu.memory_used_mib ? `${gpu.memory_used_mib} / ${gpu.memory_total_mib} MiB` : "—", gpu.memory_used_pct),
+        meter("Host RAM", memory.used && memory.total ? `${memory.used} / ${memory.total}` : "—", memory.used_pct),
+        meter("Disk", disk.used && disk.total ? `${disk.used} / ${disk.total}` : "—", disk.used_pct),
+        meter("GPU util", gpu.utilization == null ? "—" : `${gpu.utilization}%`, gpu.utilization),
+        ...services.map((service) => meter(service.name, service.rss || "—", 0)),
+      ].join("");
+      const events = data.events || [];
+      const samples = data.samples || [];
+      spark(
+        document.getElementById("observeLatency"),
+        events.slice().reverse().map((item) => item.latency_ms || 0),
+        "#0f5f6b"
+      );
+      dualSpark(
+        document.getElementById("observeGpu"),
+        samples.map((item) => item.gpu_util || 0),
+        samples.map((item) => item.kv_cache_pct || 0),
+        "#8a4b12",
+        "#0f5f6b"
+      );
+      dualSpark(
+        document.getElementById("observeTokens"),
+        samples.map((item) => item.prompt_tps || 0),
+        samples.map((item) => item.generation_tps || 0),
+        "#3d5a80",
+        "#2d7a46"
+      );
+      spark(
+        document.getElementById("observeQueue"),
+        samples.map((item) => (item.requests_running || 0) + (item.requests_waiting || 0)),
+        "#8d2f2f"
+      );
+      barList(document.getElementById("observeFlows"), data.flows);
+      barList(document.getElementById("observeTools"), data.tools);
+      barList(document.getElementById("observeFlags"), data.flags);
+      const flowLatency = data.flow_latency || {};
+      barList(
+        document.getElementById("observeFlowLatency"),
+        Object.fromEntries(Object.entries(flowLatency).map(([name, item]) => [name, item.p50_ms || 0]))
+      );
+      document.getElementById("observeEvents").innerHTML = events.length
+        ? events.map((item) => `
+            <tr>
+              <td>${escapeHtml((item.ts || "").replace("T", " ").replace("+00:00", "Z"))}</td>
+              <td class="${item.ok ? "status-ok" : "status-bad"}">${item.ok ? "ok" : "error"}</td>
+              <td>${escapeHtml(item.flow || item.kind)}</td>
+              <td>${escapeHtml(item.tenant_id || "—")}</td>
+              <td>${escapeHtml(item.message || "")}<br><span class="muted">${escapeHtml(item.reply || item.error || "")}</span></td>
+              <td>${escapeHtml((item.tools || []).join(", ") || "—")}</td>
+              <td>${item.latency_ms == null ? "—" : `${item.latency_ms} ms`}</td>
+              <td>${(item.flags || []).map((flag) => `<span class="flag">${escapeHtml(flag)}</span>`).join("") || "—"}</td>
+            </tr>`).join("")
+        : '<tr><td colspan="8">No turns recorded yet.</td></tr>';
+      document.getElementById("observeEvals").innerHTML = (data.evals || []).map((item) => {
+        if (!item.available) {
+          return `<section class="kpi"><span>${escapeHtml(item.display_name)}</span><strong>no saved eval</strong></section>`;
+        }
+        return `<section class="kpi">
+          <span>${escapeHtml(item.display_name)}${item.active ? " · serving now" : ""}</span>
+          <strong>${item.pass_rate == null ? "—" : `${item.pass_rate}%`}</strong>
+          <span>${item.passed}/${item.runs} passed · median ${item.median_latency_ms ?? "—"} ms · p95 ${item.p95_latency_ms ?? "—"} ms</span>
+        </section>`;
+      }).join("");
+      const activeEval = (data.evals || []).find((item) => item.active) || {};
+      const groups = activeEval.groups || {};
+      barList(
+        document.getElementById("observeEvalGroups"),
+        Object.fromEntries(Object.entries(groups).map(([name, item]) => [name, item.pass_rate || 0]))
+      );
+    }
+
+    async function refreshObserve() {
+      try {
+        const response = await fetch("/api/observe");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Observe request failed");
+        renderObserve(data);
+      } catch (err) {
+        document.getElementById("observeLive").textContent = "Live monitor could not refresh";
+        document.getElementById("observeAlerts").innerHTML =
+          `<div class="alert bad">${escapeHtml(err.message || err)}</div>`;
+      }
+    }
+
+    function startObserve() {
+      refreshObserve();
+      if (state.observeTimer) return;
+      state.observeTimer = setInterval(refreshObserve, 2000);
+    }
+
+    function stopObserve() {
+      if (!state.observeTimer) return;
+      clearInterval(state.observeTimer);
+      state.observeTimer = null;
     }
 
     function showView(name) {
       document.getElementById("testerView").classList.toggle("active", name === "tester");
+      document.getElementById("accountsView").classList.toggle("active", name === "accounts");
       document.getElementById("archView").classList.toggle("active", name === "arch");
+      document.getElementById("observeView").classList.toggle("active", name === "observe");
       document.getElementById("dataView").classList.toggle("active", name === "data");
       document.getElementById("tabTester").classList.toggle("active", name === "tester");
+      document.getElementById("tabAccounts").classList.toggle("active", name === "accounts");
       document.getElementById("tabArch").classList.toggle("active", name === "arch");
+      document.getElementById("tabObserve").classList.toggle("active", name === "observe");
       document.getElementById("tabData").classList.toggle("active", name === "data");
       if (name === "data" && !state.datastore) loadDatastore();
+      if (name === "accounts") loadAccounts();
+      if (name === "observe") startObserve();
+      else stopObserve();
     }
 
     async function refreshStatus() {
@@ -973,9 +2624,77 @@
         .replaceAll('"', "&quot;");
     }
 
+    function renderDeployment(deploy) {
+      if (!deploy) return;
+      const gpu = deploy.gpu || {};
+      const memory = deploy.memory || {};
+      const disk = deploy.disk || {};
+      const cpu = deploy.cpu || {};
+      const model = deploy.model || {};
+      const services = deploy.services || [];
+      const vllm = services.find((item) => item.name === "vLLM") || {};
+      const ui = services.find((item) => item.name === "Tester UI") || {};
+      document.getElementById("deployHostName").textContent = deploy.host || "host";
+      document.getElementById("deployHostOs").textContent = "Linux host";
+      document.getElementById("deployHostLine").textContent =
+        `${deploy.os || "Linux"} · ${cpu.count || "?"} vCPU · ${memory.total || "RAM unknown"} RAM · ${disk.total || "disk unknown"} disk · Python ${deploy.python || ""}`;
+      document.getElementById("deployGpuName").textContent = gpu.name || "GPU unavailable";
+      document.getElementById("deployGpuDetail").textContent = gpu.memory_total_mib
+        ? `${gpu.memory_used_mib} / ${gpu.memory_total_mib} MiB`
+        : "no NVIDIA GPU";
+      document.getElementById("deployCpuCount").textContent = `${cpu.count || "?"} vCPU`;
+      document.getElementById("deployCpuModel").textContent = (cpu.model || "processor")
+        .replaceAll("(R)", "")
+        .replace(" CPU", "")
+        .replace(" @ ", " ");
+      document.getElementById("deployVllm").textContent = `${vllm.bind || "0.0.0.0:8000"} · ${vllm.rss || "memory n/a"}`;
+      document.getElementById("deployUi").textContent = `${ui.bind || "0.0.0.0:8501"} · ${ui.rss || "memory n/a"}`;
+      document.getElementById("deployModelName").textContent = model.display_name || model.served_name || "router-slm";
+      document.getElementById("deployModelDetail").textContent =
+        `${model.served_name || "router-slm"} · ${model.quantization || "none"} · context ${model.max_model_len || "?"}`;
+      const activeWeights = (deploy.weights || []).find((item) => item.active);
+      document.getElementById("deployWeights").textContent = activeWeights
+        ? `${activeWeights.display_name} · ${activeWeights.size}`
+        : "local checkpoints";
+      const storeBits = (deploy.stores || []).map((item) => `${item.name} ${item.size}`);
+      document.getElementById("deployStores").textContent = storeBits.join(" · ") || "CRM and billing";
+      const venvBits = (deploy.venvs || []).map((item) => `${item.name} ${item.size}`);
+      document.getElementById("deployVenvs").textContent = venvBits.join(" · ") || "Python environments";
+      const gpuPct = gpu.memory_used_pct || 0;
+      const ramPct = memory.used_pct || 0;
+      const diskPct = disk.used_pct || 0;
+      document.getElementById("deployGpuBar").style.width = `${gpuPct}%`;
+      document.getElementById("deployRamBar").style.width = `${ramPct}%`;
+      document.getElementById("deployDiskBar").style.width = `${diskPct}%`;
+      document.getElementById("deployGpuMeter").textContent = gpu.memory_total_mib
+        ? `${gpu.memory_used_mib} / ${gpu.memory_total_mib} MiB`
+        : "unavailable";
+      document.getElementById("deployRamMeter").textContent = memory.total
+        ? `${memory.used} / ${memory.total}`
+        : "unavailable";
+      document.getElementById("deployDiskMeter").textContent = disk.total
+        ? `${disk.used} / ${disk.total}`
+        : "unavailable";
+      const rows = [
+        ...(deploy.weights || []).map((item) => ({
+          name: item.display_name,
+          role: item.active ? "Active model weights" : "Downloaded model weights",
+          size: item.size,
+        })),
+        ...(deploy.venvs || []).map((item) => ({ name: item.name, role: item.detail, size: item.size })),
+        ...(deploy.stores || []).map((item) => ({ name: item.name, role: item.detail, size: item.size })),
+        { name: "vLLM process", role: "Host RAM used by the model server", size: vllm.rss || "unavailable" },
+        { name: "UI process", role: "Host RAM used by the tester UI", size: ui.rss || "unavailable" },
+      ];
+      document.getElementById("deploySizeBody").innerHTML = rows.map((row) =>
+        `<tr><td><strong>${escapeHtml(row.name)}</strong></td><td>${escapeHtml(row.role)}</td><td>${escapeHtml(row.size)}</td></tr>`
+      ).join("");
+    }
+
     function renderArchitecture(data) {
       const architecture = data.architecture || {};
       document.getElementById("archSummary").textContent = architecture.summary || "";
+      renderDeployment(data.deployment);
       const layers = architecture.layers || [];
       document.getElementById("archLayers").innerHTML = layers.map((layer, index) => {
         const nodes = (layer.items || []).map((item) =>
@@ -1043,15 +2762,11 @@
     function applyChatResult(data) {
       state.agentActive = Boolean(data.agent_active);
       setSessionLabel();
-      for (const operation of data.operations || []) addOperationCard(operation);
-      if (!(data.operations || []).length) {
-        for (const call of data.tool_calls || []) addToolCard(call);
-      }
+      addRouterStory(data);
       const bits = [];
       if (data.latency_ms != null) bits.push(`${data.latency_ms} ms`);
       if (data.agent_active) bits.push("quote session active");
       if (data.agent_status) bits.push(data.agent_status);
-      if (!(data.tool_calls || []).length) bits.push("no tool call");
       addBubble("assistant", data.reply || "(empty reply)", bits.join(" · "));
     }
 
@@ -1060,8 +2775,9 @@
       const message = text.trim();
       if (!message) return;
       state.busy = true;
-      sendBtn.disabled = true;
+      setSendBusy(true);
       addBubble("user", message, `tenant ${state.tenantId}`);
+      addPendingStory();
       messageBox.value = "";
       try {
         const response = await fetch("/api/chat", {
@@ -1075,15 +2791,17 @@
         });
         const data = await response.json();
         if (!response.ok) {
+          clearPendingStory();
           addBubble("assistant error", data.detail || "Request failed.");
           return;
         }
         applyChatResult(data);
       } catch (err) {
+        clearPendingStory();
         addBubble("assistant error", String(err));
       } finally {
         state.busy = false;
-        sendBtn.disabled = false;
+        setSendBusy(false);
         messageBox.focus();
       }
     }
@@ -1168,6 +2886,9 @@
       };
       if (table.filters.includes("tier")) addSelect("tier", "Tier", dims.tiers || []);
       if (table.filters.includes("region")) addSelect("region", "Region", dims.regions || []);
+      if (table.filters.includes("account_id")) addSelect("account_id", "Account", dims.account_ids || []);
+      if (table.filters.includes("account_type")) addSelect("account_type", "Account type", dims.account_types || []);
+      if (table.filters.includes("product_type")) addSelect("product_type", "Product type", dims.product_types || []);
       if (table.filters.includes("month")) addSelect("month", "Month", dims.months || []);
       if (table.filters.includes("tenant_id")) addSelect("tenant_id", "Tenant", dims.tenants || []);
       if (table.filters.includes("customer_id")) {
@@ -1285,8 +3006,9 @@
     async function cancelQuote() {
       if (state.busy) return;
       state.busy = true;
-      sendBtn.disabled = true;
+      setSendBusy(true);
       addBubble("user", "cancel", `tenant ${state.tenantId}`);
+      addPendingStory();
       try {
         const response = await fetch("/api/cancel", {
           method: "POST",
@@ -1298,15 +3020,17 @@
         });
         const data = await response.json();
         if (!response.ok) {
+          clearPendingStory();
           addBubble("assistant error", data.detail || "Cancel failed.");
           return;
         }
         applyChatResult(data);
       } catch (err) {
+        clearPendingStory();
         addBubble("assistant error", String(err));
       } finally {
         state.busy = false;
-        sendBtn.disabled = false;
+        setSendBusy(false);
         messageBox.focus();
       }
     }
@@ -1323,9 +3047,167 @@
       transcript.innerHTML = '<div class="empty">New session started. Pick a suggested input or type your own.</div>';
       setSessionLabel();
     });
+    async function loadAccounts() {
+      const type = document.getElementById("accountTypeFilter").value;
+      const params = type ? `?account_type=${encodeURIComponent(type)}` : "";
+      const response = await fetch(`/api/accounts${params}`);
+      const data = await response.json();
+      state.accounts = data.accounts || [];
+      document.getElementById("accountsBody").innerHTML = state.accounts.map((row) =>
+        `<tr>
+          <td>${row.account_id}</td>
+          <td>${row.name}</td>
+          <td>${row.account_type}</td>
+          <td>${row.region}</td>
+          <td>${row.avg_daily_gb == null ? "—" : row.avg_daily_gb}</td>
+          <td>${row.transaction_count || 0}</td>
+          <td>${row.plan_id || "—"}</td>
+        </tr>`
+      ).join("") || `<tr><td colspan="7">No accounts yet.</td></tr>`;
+      const select = document.getElementById("quoteAccount");
+      const current = select.value;
+      select.innerHTML = `<option value="">Select an account</option>` + state.accounts.map((row) =>
+        `<option value="${row.account_id}">${row.name} · ${row.account_type}</option>`
+      ).join("");
+      if (current) select.value = current;
+    }
+
+    function setMsg(id, text, ok) {
+      const el = document.getElementById(id);
+      el.className = text ? (ok ? "banner-ok" : "banner-bad") : "";
+      el.textContent = text || "";
+    }
+
+    async function loadQuoteRecommendations(accountId) {
+      const box = document.getElementById("quoteRecs");
+      state.quoteProduct = null;
+      state.quotePlan = null;
+      document.getElementById("saveQuoteBtn").disabled = true;
+      if (!accountId) {
+        box.className = "muted";
+        box.textContent = "Select an account to see recommendations.";
+        return;
+      }
+      box.className = "wait-row";
+      box.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Loading recommendations…</span>';
+      const response = await fetch(`/api/accounts/${encodeURIComponent(accountId)}/recommendations`);
+      const data = await response.json();
+      if (!response.ok) {
+        box.className = "banner-bad";
+        box.textContent = data.detail || "Could not load recommendations.";
+        return;
+      }
+      const products = (data.products || []).map((item) =>
+        `<button type="button" class="rec-item" data-product="${escapeHtml(item.product_id)}">
+          <strong>${escapeHtml(item.name)}</strong>
+          <div class="muted">${escapeHtml(item.product_id)} · $${item.monthly_cost}/mo · ${item.included_gb} GB · ${escapeHtml(item.reason)}</div>
+          ${usedByHtml(item)}
+        </button>`
+      ).join("");
+      const plans = (data.plans || []).map((item) =>
+        `<button type="button" class="rec-item" data-plan="${escapeHtml(item.plan_id)}">
+          <strong>${escapeHtml(item.name)}</strong>
+          <div class="muted">${escapeHtml(item.plan_id)} · $${item.monthly_price}/mo · ${item.included_gb} GB · ${escapeHtml(item.reason)}</div>
+          ${usedByHtml(item)}
+        </button>`
+      ).join("");
+      box.className = "";
+      box.innerHTML = `<div class="quote-layout">
+          ${similarityChartHtml(data.account?.name, data.similar_accounts)}
+          <div>
+            <p class="muted">Recommended products</p><div class="rec-list">${products}</div>
+            <p class="muted">Recommended plans</p><div class="rec-list">${plans}</div>
+          </div>
+        </div>`;
+      box.querySelectorAll("[data-product]").forEach((el) => {
+        el.addEventListener("click", () => {
+          box.querySelectorAll("[data-product]").forEach((node) => node.classList.remove("selected"));
+          el.classList.add("selected");
+          state.quoteProduct = el.dataset.product;
+          document.getElementById("saveQuoteBtn").disabled = !state.quoteProduct;
+        });
+      });
+      box.querySelectorAll("[data-plan]").forEach((el) => {
+        el.addEventListener("click", () => {
+          box.querySelectorAll("[data-plan]").forEach((node) => node.classList.remove("selected"));
+          el.classList.add("selected");
+          state.quotePlan = el.dataset.plan;
+        });
+      });
+    }
+
     document.getElementById("tabTester").addEventListener("click", () => showView("tester"));
+    document.getElementById("tabAccounts").addEventListener("click", () => showView("accounts"));
     document.getElementById("tabArch").addEventListener("click", () => showView("arch"));
+    document.getElementById("tabObserve").addEventListener("click", () => showView("observe"));
     document.getElementById("tabData").addEventListener("click", () => showView("data"));
+    document.getElementById("accountTypeFilter").addEventListener("change", loadAccounts);
+    function setButtonBusy(button, busy, idleLabel) {
+      button.disabled = busy;
+      button.innerHTML = busy
+        ? '<span class="btn-wait"><span class="spinner" aria-hidden="true"></span>Waiting</span>'
+        : idleLabel;
+    }
+
+    document.getElementById("createAccountBtn").addEventListener("click", async () => {
+      const button = document.getElementById("createAccountBtn");
+      const payload = {
+        name: document.getElementById("newAccountName").value,
+        account_type: document.getElementById("newAccountType").value,
+        region: document.getElementById("newAccountRegion").value,
+      };
+      setButtonBusy(button, true, "Save account");
+      try {
+        const response = await fetch("/api/accounts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setMsg("accountFormMsg", data.detail || "Could not save the account.", false);
+          return;
+        }
+        setMsg("accountFormMsg", `Saved ${data.account.name} as ${data.account.account_id}. Use Create quote when you want recommendations.`, true);
+        document.getElementById("newAccountName").value = "";
+        await loadAccounts();
+      } finally {
+        setButtonBusy(button, false, "Save account");
+      }
+    });
+    document.getElementById("startQuoteBtn").addEventListener("click", async () => {
+      document.getElementById("quoteBox").hidden = false;
+      await loadAccounts();
+    });
+    document.getElementById("quoteAccount").addEventListener("change", (event) => {
+      loadQuoteRecommendations(event.target.value);
+    });
+    document.getElementById("saveQuoteBtn").addEventListener("click", async () => {
+      const button = document.getElementById("saveQuoteBtn");
+      const payload = {
+        account: document.getElementById("quoteAccount").value,
+        product_id: state.quoteProduct,
+        plan_id: state.quotePlan,
+        quantity: Number(document.getElementById("quoteQty").value || 1),
+      };
+      setButtonBusy(button, true, "Save quote");
+      try {
+        const response = await fetch("/api/quotes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setMsg("quoteFormMsg", data.detail || "Could not save the quote.", false);
+          return;
+        }
+        setMsg("quoteFormMsg", `Quote ${data.quote.quote_id} saved for ${data.quote.account_name}: ${data.quote.product_name}${data.quote.plan_name ? " + " + data.quote.plan_name : ""}.`, true);
+      } finally {
+        setButtonBusy(button, false, "Save quote");
+        button.disabled = !state.quoteProduct;
+      }
+    });
     document.getElementById("prevPage").addEventListener("click", () => {
       state.offset = Math.max(0, state.offset - state.limit);
       loadRows();

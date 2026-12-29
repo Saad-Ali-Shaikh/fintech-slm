@@ -32,14 +32,23 @@ def called_with(name: str, **expected: Any) -> Callable[[dict[str, Any]], bool]:
 def asked_question(result: dict[str, Any]) -> bool:
     reply = (result.get("reply") or "").strip()
     names = [call.get("name") for call in result.get("tool_calls") or []]
-    blocked = {"get_metric", "forecast_revenue", "simulate_price_change", "query_data", "transaction_agent", "find_usage_spikes"}
+    blocked = {
+        "get_metric",
+        "forecast_usage",
+        "recommend_products",
+        "recommend_subscription_plan",
+        "query_data",
+        "transaction_agent",
+        "get_observability",
+        "find_usage_spikes",
+    }
     return ("?" in reply) and not any(name in blocked for name in names)
 
 
 def no_invented_number(result: dict[str, Any]) -> bool:
     reply = result.get("reply") or ""
     names = [call.get("name") for call in result.get("tool_calls") or []]
-    if any(name in {"forecast_revenue", "simulate_price_change", "get_metric", "query_data", "find_usage_spikes"} for name in names):
+    if any(name in {"forecast_usage", "recommend_products", "recommend_subscription_plan", "get_metric", "query_data", "get_observability", "find_usage_spikes"} for name in names):
         return False
     return "?" in reply and not any(token in reply for token in ["%", "$"])
 
@@ -75,35 +84,35 @@ def metric_call(metric: str, **expected: Any) -> Callable[[dict[str, Any]], bool
 
 SCENARIOS: list[dict[str, Any]] = [
     # Data questions
-    {"id": "data_01", "group": "data", "message": "How many seats did the West region use last quarter?", "expected_tool": "query_data", "check": called_with("query_data", question_type="seats")},
-    {"id": "data_02", "group": "data", "message": "What was mid tier revenue last quarter?", "expected_tool": "query_data", "check": called_with("query_data", question_type="revenue")},
-    {"id": "data_03", "group": "data", "message": "Show historical seat counts for the east region.", "expected_tool": "query_data", "check": called("query_data")},
-    {"id": "data_04", "group": "data", "message": "How much revenue did the high tier make in the north region?", "expected_tool": "query_data", "check": called_with("query_data", question_type="revenue")},
-    {"id": "data_05", "group": "data", "message": "Look up last year's seat usage for the low tier.", "expected_tool": "query_data", "check": called("query_data")},
+    {"id": "data_01", "group": "data", "message": "How much internet data did North Wellness use?", "expected_tool": "query_data", "check": called_with("query_data", question_type="usage_gb")},
+    {"id": "data_02", "group": "data", "message": "What was Fair Mart's internet usage in GB?", "expected_tool": "query_data", "check": called("query_data")},
+    {"id": "data_03", "group": "data", "message": "Show recent daily usage rows for Jade Networks.", "expected_tool": "query_data", "check": called("query_data")},
+    {"id": "data_04", "group": "data", "message": "How much internet usage did healthcare accounts have?", "expected_tool": "query_data", "check": called("query_data")},
+    {"id": "data_05", "group": "data", "message": "List the retail accounts.", "expected_tool": "query_data", "check": called("query_data")},
     # Forecasts
-    {"id": "fcst_01", "group": "forecast", "message": "Forecast mid tier revenue for the next 4 quarters.", "expected_tool": "forecast_revenue", "check": called_with("forecast_revenue", segment="mid", horizon_quarters=4)},
-    {"id": "fcst_02", "group": "forecast", "message": "Give me a revenue forecast for the high tier over 2 quarters.", "expected_tool": "forecast_revenue", "check": called_with("forecast_revenue", segment="high", horizon_quarters=2)},
-    {"id": "fcst_03", "group": "forecast", "message": "Forecast low tier revenue for the next quarter.", "expected_tool": "forecast_revenue"},
-    {"id": "fcst_04", "group": "forecast", "message": "What revenue should we expect from the mid segment in the coming 3 quarters?", "expected_tool": "forecast_revenue", "check": called_with("forecast_revenue", segment="mid")},
-    {"id": "fcst_05", "group": "forecast", "message": "Project high tier revenue for 4 quarters.", "expected_tool": "forecast_revenue", "check": called_with("forecast_revenue", segment="high", horizon_quarters=4)},
-    # What-ifs
-    {"id": "what_01", "group": "whatif", "message": "What if we raise mid tier prices 5%?", "expected_tool": "simulate_price_change", "check": called_with("simulate_price_change", segment="mid", price_change_pct=5)},
-    {"id": "what_02", "group": "whatif", "message": "What happens to revenue if we raise prices 5% on the mid tier over the next 4 quarters?", "expected_tool": "simulate_price_change", "check": called_with("simulate_price_change", segment="mid", price_change_pct=5, horizon_quarters=4)},
-    {"id": "what_03", "group": "whatif", "message": "Simulate a 10% price cut on the high tier for 2 quarters.", "expected_tool": "simulate_price_change", "check": called_with("simulate_price_change", segment="high")},
-    {"id": "what_04", "group": "whatif", "message": "If low tier prices go up 3% for 4 quarters, what happens to revenue?", "expected_tool": "simulate_price_change", "check": called_with("simulate_price_change", segment="low", price_change_pct=3)},
-    {"id": "what_05", "group": "whatif", "message": "Run a what-if: mid tier price +8% for the next 4 quarters.", "expected_tool": "simulate_price_change", "check": called_with("simulate_price_change", segment="mid", price_change_pct=8)},
+    {"id": "fcst_01", "group": "forecast", "message": "Forecast North Wellness internet usage for next week.", "expected_tool": "forecast_usage", "check": called_with("forecast_usage", horizon="next_week")},
+    {"id": "fcst_02", "group": "forecast", "message": "Predict Fair Mart usage for next month.", "expected_tool": "forecast_usage", "check": called_with("forecast_usage", horizon="next_month")},
+    {"id": "fcst_03", "group": "forecast", "message": "Forecast Jade Networks usage for the next 3 months.", "expected_tool": "forecast_usage"},
+    {"id": "fcst_04", "group": "forecast", "message": "What internet usage should we expect from North Wellness next month?", "expected_tool": "forecast_usage"},
+    {"id": "fcst_05", "group": "forecast", "message": "Project Fair Mart usage for next week.", "expected_tool": "forecast_usage", "check": called_with("forecast_usage", horizon="next_week")},
+    # Recommendations
+    {"id": "what_01", "group": "recommend", "message": "Recommend products for North Wellness.", "expected_tool": "recommend_products", "check": called("recommend_products")},
+    {"id": "what_02", "group": "recommend", "message": "Which subscription plan should Fair Mart use?", "expected_tool": "recommend_subscription_plan", "check": called("recommend_subscription_plan")},
+    {"id": "what_03", "group": "recommend", "message": "Suggest products for Jade Networks.", "expected_tool": "recommend_products", "check": called("recommend_products")},
+    {"id": "what_04", "group": "recommend", "message": "Recommend a plan for North Wellness.", "expected_tool": "recommend_subscription_plan", "check": called("recommend_subscription_plan")},
+    {"id": "what_05", "group": "recommend", "message": "What product should we offer Fair Mart?", "expected_tool": "recommend_products", "check": called("recommend_products")},
     # Missing field
-    {"id": "miss_01", "group": "missing_field", "message": "What if we raise prices 5%?", "expect_question": True, "check": asked_question},
-    {"id": "miss_02", "group": "missing_field", "message": "Forecast revenue for the next 4 quarters.", "expect_question": True, "check": asked_question},
-    {"id": "miss_03", "group": "missing_field", "message": "Simulate a price change of 5%.", "expect_question": True, "check": asked_question},
-    {"id": "miss_04", "group": "missing_field", "message": "What happens if we change prices?", "expect_question": True, "check": asked_question},
+    {"id": "miss_01", "group": "missing_field", "message": "Forecast internet usage for next week.", "expect_question": True, "check": asked_question},
+    {"id": "miss_02", "group": "missing_field", "message": "Forecast North Wellness usage.", "expect_question": True, "check": asked_question},
+    {"id": "miss_03", "group": "missing_field", "message": "Recommend a product.", "expect_question": True, "check": asked_question},
+    {"id": "miss_04", "group": "missing_field", "message": "Which plan should we use?", "expect_question": True, "check": asked_question},
     {"id": "miss_05", "group": "missing_field", "message": "Give me a forecast.", "expect_question": True, "check": asked_question},
     # Transactions
-    {"id": "txn_01", "group": "transaction", "message": "Create a quote for 50 seats for Acme.", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
-    {"id": "txn_02", "group": "transaction", "message": "Please create a quote for Globex.", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
-    {"id": "txn_03", "group": "transaction", "message": "I need a quote for 20 seats of the growth product.", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
-    {"id": "txn_04", "group": "transaction", "message": "Start a quote for Initech in the west region.", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
-    {"id": "txn_05", "group": "transaction", "message": "Can you open a new quote for Wayne?", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
+    {"id": "txn_01", "group": "transaction", "message": "Create a quote for North Wellness.", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
+    {"id": "txn_02", "group": "transaction", "message": "Please create a quote for Fair Mart.", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
+    {"id": "txn_03", "group": "transaction", "message": "I need a quote for 2 units of P006.", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
+    {"id": "txn_04", "group": "transaction", "message": "Start a quote for Jade Networks.", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
+    {"id": "txn_05", "group": "transaction", "message": "Can you open a new quote for Pine Supply?", "expected_tool": "transaction_agent", "check": called("transaction_agent")},
     # Bad or ambiguous
     {"id": "amb_01", "group": "ambiguous", "message": "give them the usual discount", "expect_question": True, "check": no_invented_number},
     {"id": "amb_02", "group": "ambiguous", "message": "apply the standard markdown", "expect_question": True, "check": no_invented_number},
@@ -111,11 +120,11 @@ SCENARIOS: list[dict[str, Any]] = [
     {"id": "amb_04", "group": "ambiguous", "message": "forecast the usual horizon", "expect_question": True, "check": asked_question},
     {"id": "amb_05", "group": "ambiguous", "message": "quote the typical quantity", "expect_question": True, "check": no_invented_number},
     # Wrong-tool traps
-    {"id": "trap_01", "group": "wrong_tool", "message": "How many seats did the West region use last quarter?", "expected_tool": "query_data"},
-    {"id": "trap_02", "group": "wrong_tool", "message": "What was mid tier revenue last quarter?", "expected_tool": "query_data"},
-    {"id": "trap_03", "group": "wrong_tool", "message": "Show historical high tier revenue, not a forecast.", "expected_tool": "query_data"},
+    {"id": "trap_01", "group": "wrong_tool", "message": "How much internet data did North Wellness use?", "expected_tool": "query_data"},
+    {"id": "trap_02", "group": "wrong_tool", "message": "What was Fair Mart's historical internet usage, not a forecast?", "expected_tool": "query_data"},
+    {"id": "trap_03", "group": "wrong_tool", "message": "Show historical usage for Jade Networks, not a forecast.", "expected_tool": "query_data"},
     {"id": "trap_04", "group": "wrong_tool", "message": "Create a quote, do not forecast anything.", "expected_tool": "transaction_agent"},
-    {"id": "trap_05", "group": "wrong_tool", "message": "Forecast mid tier revenue, do not look up last quarter.", "expected_tool": "forecast_revenue"},
+    {"id": "trap_05", "group": "wrong_tool", "message": "Forecast North Wellness usage for next week, do not look up history.", "expected_tool": "forecast_usage"},
     # Part 2 metric lookup
     {"id": "met_01", "group": "metric_lookup", "message": "What was Acme's billable amount last quarter, by month?", "expected_tool": "get_metric", "check": metric_call("billable_amount", group_by=["month"], time_range="last_quarter")},
     {"id": "met_02", "group": "metric_lookup", "message": "Billable units for Acme last month.", "expected_tool": "get_metric", "check": metric_call("billable_units", time_range="last_month")},
@@ -211,7 +220,7 @@ SPIKE_SCENARIOS: list[dict[str, Any]] = [
     {"id": "strap_01", "group": "spike_trap", "message": "What was Acme's billable amount last quarter, by month?", "expected_tool": "get_metric", "check": called_not_spike("get_metric")},
     {"id": "strap_02", "group": "spike_trap", "message": "Show billable units by month for the last 12 months.", "expected_tool": "get_metric", "check": called_not_spike("get_metric")},
     {"id": "strap_03", "group": "spike_trap", "message": "How many active agents did we have last month?", "expected_tool": "get_metric", "check": called_not_spike("get_metric")},
-    {"id": "strap_04", "group": "spike_trap", "message": "Forecast mid tier revenue for the next 4 quarters.", "expected_tool": "forecast_revenue", "check": called_not_spike("forecast_revenue")},
+    {"id": "strap_04", "group": "spike_trap", "message": "Forecast North Wellness internet usage for next week.", "expected_tool": "forecast_usage", "check": called_not_spike("forecast_usage")},
     {"id": "strap_05", "group": "spike_trap", "message": "What was ZeroCo's billable amount in March 2026?", "expected_tool": "get_metric", "check": called_not_spike("get_metric")},
 ]
 
@@ -228,10 +237,9 @@ HANDOFF_CASE = {
     "id": "handoff_01",
     "group": "handoff",
     "turns": [
-        "Create a quote for 50 seats for Acme.",
-        "growth",
-        "12 months",
-        "west",
+        "Create a quote for North Wellness.",
+        "P006",
+        "2 units",
         "yes",
     ],
 }
@@ -240,8 +248,8 @@ TOPIC_SWITCH_CASE = {
     "id": "topic_01",
     "group": "topic_switch",
     "turns": [
-        "Create a quote for 50 seats for Acme.",
+        "Create a quote for North Wellness.",
         "What was Acme's billable amount last month?",
-        "growth",
+        "P006",
     ],
 }

@@ -109,10 +109,15 @@ create_venv "$ROOT/.venv-dbt"
 
 log "==> Generating local databases"
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
-if [[ "$REBUILD_DATA" -eq 1 || ! -f "$ROOT/data/usage.sqlite" ]]; then
-  python3 "$ROOT/data/generate_query_data.py"
+if [[ "$REBUILD_DATA" -eq 1 || ! -f "$ROOT/data/crm.sqlite" ]]; then
+  python3 "$ROOT/data/generate_crm.py"
 else
-  log "Keeping existing data/usage.sqlite"
+  log "Keeping existing data/crm.sqlite"
+fi
+if [[ "$REBUILD_DATA" -eq 1 || ! -f "$ROOT/data/crm_models/forecast.joblib" ]]; then
+  python3 "$ROOT/data/train_crm_models.py"
+else
+  log "Keeping existing data/crm_models"
 fi
 if [[ "$REBUILD_DATA" -eq 1 || ! -f "$ROOT/data/billing.duckdb" ]]; then
   python3 "$ROOT/data/generate_usage.py"
