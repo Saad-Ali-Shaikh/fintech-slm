@@ -143,6 +143,7 @@ class SessionState:
         self.tenant_id = tenant_id
         self.user_id = user_id
         self.customer_id = customer_id
+        self.question = ""
         self.agent_active = False
         self.messages: list[dict[str, Any]] = [{"role": "system", "content": _system_prompt(tenant_id)}]
         self.last_tool_calls: list[dict[str, Any]] = []
@@ -335,14 +336,53 @@ def _message_tool_calls(message: Any) -> list[dict[str, Any]]:
     return extract_tool_calls_from_text(message.content or "")
 
 
+def _clean_arguments(session: SessionState, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Repair the loose arguments small models send, before a metric tool runs."""
+    for key in ("filters", "group_by"):
+        value = arguments.get(key)
+        if isinstance(value, str) and value.strip()[:1] in ("{", "["):
+            try:
+                arguments[key] = json.loads(value)
+            except ValueError:
+                pass
+    for key in list(arguments):
+        if arguments[key] in (None, "", "null", {}, []):
+            del arguments[key]
+    if "limit" in arguments and str(arguments["limit"]).strip() in ("0", "-1"):
+        del arguments["limit"]
+    # If the question names one customer and the model forgot the filter, add it.
+    names = {c for t in ("tenant_a", "tenant_b", "tenant_c") for c in _tenant_customers(t)}
+    named = [c for c in names if re.search(rf"\b{re.escape(c)}\b", session.question, re.I)]
+    filters = arguments.get("filters", {})
+    if len(named) == 1 and isinstance(filters, dict) and "customer" not in filters:
+        arguments["filters"] = {**filters, "customer": named[0]}
+    # A single "June 2026" in the question wins over the period the model guessed.
+    months = ["january", "february", "march", "april", "may", "june", "july",
+              "august", "september", "october", "november", "december"]
+    found = re.findall(rf"\b({'|'.join(months)})\s+(20\d\d)\b", session.question, re.I)
+    if len(found) == 1:
+        period = f"{found[0][1]}-{months.index(found[0][0].lower()) + 1:02d}"
+        if "break_down_by" in arguments:
+            arguments["current_period"] = period
+            arguments.pop("previous_period", None)
+        else:
+            arguments["time_range"] = period
+    return arguments
+
+
 def _execute_tool(session: SessionState, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     arguments = dict(arguments)
+    if name in ("get_metric", "explain_change"):
+        arguments = _clean_arguments(session, arguments)
     if name == "list_metrics":
         return list_metrics()
     if name == "get_metric":
         arguments.pop("tenant_id", None)
         arguments.pop("tenant", None)
-        return get_metric(tenant_id=session.tenant_id, **arguments)
+        result = get_metric(tenant_id=session.tenant_id, **arguments)
+        if result.get("error") == "unknown_metric":
+            result["note"] = "No values were queried. List the metric names only, with no numbers."
+        return result
     if name == "explain_change":
         arguments.pop("tenant_id", None)
         arguments.pop("tenant", None)
@@ -456,6 +496,7 @@ def handle_user_message(
 ) -> dict[str, Any]:
     session = get_session(session_id, tenant_id, user_id, customer_id)
     session.last_tool_calls = []
+    session.question = user_message
     session.messages[0] = {"role": "system", "content": _system_prompt(session.tenant_id)}
     operations: list[dict[str, Any]] = [
         _operation(
