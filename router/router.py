@@ -22,7 +22,7 @@ from config import (
     VLLM_BASE_URL,
     BILLING_DB,
 )
-from router.semantic_tool import get_metric, list_metrics, metric_tool_schemas
+from router.semantic_tool import compare_metric, get_metric, list_metrics, metric_tool_schemas
 from router.tools import (
     FORECAST_SCHEMA,
     QUERY_DATA_SCHEMA,
@@ -44,6 +44,7 @@ Rules:
 - If a required field for a forecast or what-if tool is missing, ask one short question. Do not guess. Words like usual, typical, normal, or standard are missing values.
 - For historical seats or revenue by tier or region, call query_data. Never answer those numbers from memory and never compute them.
 - For usage, billing, or agent questions, call get_metric. Never answer those numbers from memory and never compute them.
+- For a question that compares two periods, such as this quarter versus last quarter, call compare_metric instead of calling get_metric twice and computing the change yourself.
 - If a usage question could mean more than one metric, for example units versus dollars, ask which one before calling get_metric.
 - If no metric matches, say that metric is not available and list the closest available ones. Never invent a definition. Headcount and satisfaction are not active_agents.
 - Never write SQL.
@@ -79,6 +80,14 @@ OPERATIONS = {
         "detail": "Runs the governed metric for the session tenant. The model does not write SQL.",
         "model_chooses": "metric, time range, group_by, and filters",
         "router_runs": "MetricFlow query with the session tenant injected",
+    },
+    "compare_metric": {
+        "kind": "semantic",
+        "mock": False,
+        "backend": "dbt MetricFlow on data/billing.duckdb, via two get_metric calls",
+        "detail": "Runs the governed metric for two periods and returns the percent change. The model does not compute the change.",
+        "model_chooses": "metric, current_range, previous_range, and filters",
+        "router_runs": "two governed metric queries with the session tenant injected",
     },
     "forecast_revenue": {
         "kind": "mock_model",
@@ -335,6 +344,10 @@ def _execute_tool(session: SessionState, name: str, arguments: dict[str, Any]) -
         arguments.pop("tenant_id", None)
         arguments.pop("tenant", None)
         return get_metric(tenant_id=session.tenant_id, **arguments)
+    if name == "compare_metric":
+        arguments.pop("tenant_id", None)
+        arguments.pop("tenant", None)
+        return compare_metric(tenant_id=session.tenant_id, **arguments)
     if name == "transaction_agent":
         arguments["session_id"] = session.session_id
         arguments.setdefault(

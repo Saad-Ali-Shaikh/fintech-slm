@@ -160,7 +160,34 @@ def metric_tool_schemas() -> list[dict[str, Any]]:
             },
         },
     }
-    return [list_schema, get_schema]
+    compare_schema = {
+        "type": "function",
+        "function": {
+            "name": "compare_metric",
+            "description": (
+                "Compare a governed usage or billing metric between two time periods, for example this quarter "
+                "versus last quarter. Never write SQL and never compute the change yourself. "
+                f"Valid metrics: {descriptions}. "
+                "current_range and previous_range each follow the same rules as get_metric's time_range: "
+                "last_month, last_quarter, last_12_months, month_to_date, or an object with start and end dates. "
+                "Do not pass tenant_id; the session tenant is applied automatically."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "metric": {"type": "string", "enum": names, "description": "Exact metric name from the catalog."},
+                    "current_range": {"description": "Required. The more recent period."},
+                    "previous_range": {"description": "Required. The period to compare against."},
+                    "filters": {
+                        "type": "object",
+                        "description": "Optional filters: customer, agent, plan, event_type. Applied to both periods.",
+                    },
+                },
+                "required": ["metric", "current_range", "previous_range"],
+            },
+        },
+    }
+    return [list_schema, get_schema, compare_schema]
 
 
 def dataset_latest_date() -> date:
@@ -614,6 +641,40 @@ def get_metric(
         "rows": rows,
         "row_count": len(rows),
         "source": source,
+        "tenant_id": tenant_id,
+    }
+
+
+def compare_metric(
+    metric: str,
+    current_range: str | dict[str, Any],
+    previous_range: str | dict[str, Any],
+    filters: dict[str, Any] | None = None,
+    tenant_id: str | None = None,
+) -> dict[str, Any]:
+    """Run get_metric for two periods and return both values plus the percent change.
+
+    Reuses get_metric for each period, so tenant scoping, catalog validation, and
+    time-range resolution all go through the same governed path.
+    """
+    current = get_metric(metric=metric, time_range=current_range, filters=filters, tenant_id=tenant_id)
+    if current.get("error"):
+        return current
+    previous = get_metric(metric=metric, time_range=previous_range, filters=filters, tenant_id=tenant_id)
+    if previous.get("error"):
+        return previous
+
+    current_value = current["rows"][0]["value"] if current["rows"] else 0.0
+    previous_value = previous["rows"][0]["value"] if previous["rows"] else 0.0
+    change_pct = ((current_value - previous_value) / previous_value * 100) if previous_value else None
+
+    return {
+        "metric": metric,
+        "definition": current["definition"],
+        "current": {"time_range": current["time_range"], "value": current_value},
+        "previous": {"time_range": previous["time_range"], "value": previous_value},
+        "change_pct": change_pct,
+        "source": current["source"],
         "tenant_id": tenant_id,
     }
 

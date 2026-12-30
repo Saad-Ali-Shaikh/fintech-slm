@@ -8,7 +8,7 @@ from data.generate_query_data import generate as generate_query_data
 from data.generate_usage import generate as generate_usage
 from router.mock_agent import handle_message, reset_sessions
 from router.router import _tenant_customers, cancel_quote, reset_router_sessions
-from router.semantic_tool import get_metric, list_metrics, resolve_time_range
+from router.semantic_tool import compare_metric, get_metric, list_metrics, resolve_time_range
 from router.tools import forecast_revenue, query_data, simulate_price_change, transaction_agent
 
 
@@ -162,4 +162,31 @@ def test_upgrade_price_changes() -> None:
     assert june["rows"]
     assert july["rows"]
     assert june["definition"]
+
+
+def test_compare_metric_quarter_over_quarter() -> None:
+    result = compare_metric(
+        "billable_amount",
+        current_range={"start": "2026-07-01", "end": "2026-07-31"},
+        previous_range={"start": "2026-06-01", "end": "2026-06-30"},
+        filters={"customer": "UpgradeCo"},
+        tenant_id="tenant_a",
+    )
+    assert "error" not in result
+    assert result["current"]["value"] > 0
+    assert result["previous"]["value"] > 0
+    assert result["change_pct"] is not None
+
+
+def test_compare_metric_rejects_other_tenant_data() -> None:
+    result = compare_metric(
+        "billable_amount",
+        current_range="last_month",
+        previous_range="last_quarter",
+        filters={"customer": "BetaOnly"},
+        tenant_id="tenant_a",
+    )
+    assert "error" not in result
+    assert result["current"]["value"] == 0
+    assert result["previous"]["value"] == 0
     Path("data/billing.duckdb").exists()

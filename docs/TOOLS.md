@@ -43,6 +43,18 @@ The tool:
 
 The result includes the metric definition and the resolved dates. The model is instructed to copy the returned value and quote the definition.
 
+### `compare_metric`
+
+Runs `get_metric` for two periods and returns both values plus the percent change. Use this instead of calling `get_metric` twice and computing the change in the reply.
+
+The model chooses:
+
+- metric name
+- `current_range` and `previous_range`, each in the same form as `get_metric`'s `time_range`
+- optional filters: customer, agent, plan, event type
+
+Same tenant and catalog rules as `get_metric`, since it calls that function internally for each period.
+
 ### `forecast_revenue`
 
 Mock forecast. There is no trained forecasting model in this prototype.
