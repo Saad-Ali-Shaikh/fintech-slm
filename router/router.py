@@ -29,6 +29,7 @@ from config import (
     get_model,
 )
 from router.semantic_tool import compare_metric, get_metric, list_metrics, metric_tool_schemas
+from router.explain_tool import EXPLAIN_SCHEMA, explain_change
 from config import ENABLE_SPIKE_TOOL
 from router.semantic_tool import get_metric, list_metrics, metric_tool_schemas
 from router.spike_tool import OPERATION as SPIKE_OPERATION
@@ -67,6 +68,7 @@ Rules:
 - For billing usage, dollars, or agent questions about Acme, ZeroCo, UpgradeCo, or other billing customers, call get_metric.
 - If a billing usage question could mean units versus dollars, ask which one before calling get_metric.
 - If no metric matches, say that metric is not available and list the closest available ones. Never invent a definition.
+- For why a billed amount or usage changed, or to compare two periods, call explain_change. If the user does not say what to break it down by, use customer, or event_type when one customer is named.
 - Never write SQL.
 - For internet usage forecasts, call forecast_usage. Horizon must be next_week, next_month, or next_3_months. Ask if the account or horizon is missing.
 - To suggest a product for an account, call recommend_products. To suggest a subscription plan, call recommend_subscription_plan.
@@ -121,6 +123,14 @@ OPERATIONS = {
         "detail": "There is no trained forecasting model yet. The tool returns a fixed mock series.",
         "model_chooses": "tier and horizon in quarters",
         "router_runs": "mock low/base/high series",
+    "explain_change": {
+        "kind": "semantic",
+        "mock": False,
+        "backend": "governed metric, run for two periods",
+        "detail": "Ranks what drove a change. All arithmetic is done in code.",
+        "model_chooses": "metric, periods, breakdown dimension, filters",
+        "router_runs": "two governed queries with the session tenant injected, then the differences",
+    },
     "forecast_usage": {
         "kind": "model",
         "mock": False,
@@ -193,6 +203,7 @@ class SessionState:
         self.tenant_id = tenant_id
         self.user_id = user_id
         self.customer_id = customer_id
+        self.question = ""
         self.agent_active = False
         self.messages: list[dict[str, Any]] = [{"role": "system", "content": _system_prompt(tenant_id)}]
         self.last_tool_calls: list[dict[str, Any]] = []
@@ -327,6 +338,7 @@ def tool_schemas() -> list[dict[str, Any]]:
     return [
         QUERY_DATA_SCHEMA,
         *metric_tool_schemas(),
+        EXPLAIN_SCHEMA,
         FORECAST_SCHEMA,
         RECOMMEND_PRODUCTS_SCHEMA,
         RECOMMEND_PLAN_SCHEMA,
@@ -390,8 +402,44 @@ def _message_tool_calls(message: Any) -> list[dict[str, Any]]:
     return extract_tool_calls_from_text(message.content or "")
 
 
+def _clean_arguments(session: SessionState, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Repair the loose arguments small models send, before a metric tool runs."""
+    for key in ("filters", "group_by"):
+        value = arguments.get(key)
+        if isinstance(value, str) and value.strip()[:1] in ("{", "["):
+            try:
+                arguments[key] = json.loads(value)
+            except ValueError:
+                pass
+    for key in list(arguments):
+        if arguments[key] in (None, "", "null", {}, []):
+            del arguments[key]
+    if "limit" in arguments and str(arguments["limit"]).strip() in ("0", "-1"):
+        del arguments["limit"]
+    # If the question names one customer and the model forgot the filter, add it.
+    names = {c for t in ("tenant_a", "tenant_b", "tenant_c") for c in _tenant_customers(t)}
+    named = [c for c in names if re.search(rf"\b{re.escape(c)}\b", session.question, re.I)]
+    filters = arguments.get("filters", {})
+    if len(named) == 1 and isinstance(filters, dict) and "customer" not in filters:
+        arguments["filters"] = {**filters, "customer": named[0]}
+    # A single "June 2026" in the question wins over the period the model guessed.
+    months = ["january", "february", "march", "april", "may", "june", "july",
+              "august", "september", "october", "november", "december"]
+    found = re.findall(rf"\b({'|'.join(months)})\s+(20\d\d)\b", session.question, re.I)
+    if len(found) == 1:
+        period = f"{found[0][1]}-{months.index(found[0][0].lower()) + 1:02d}"
+        if "break_down_by" in arguments:
+            arguments["current_period"] = period
+            arguments.pop("previous_period", None)
+        else:
+            arguments["time_range"] = period
+    return arguments
+
+
 def _execute_tool(session: SessionState, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     arguments = dict(arguments)
+    if name in ("get_metric", "explain_change"):
+        arguments = _clean_arguments(session, arguments)
     if name == SPIKE_TOOL_NAME:
         if not ENABLE_SPIKE_TOOL:
             return {"error": f"Unknown tool {name}"}
@@ -405,7 +453,17 @@ def _execute_tool(session: SessionState, name: str, arguments: dict[str, Any]) -
     if name == "compare_metric":
         arguments.pop("tenant_id", None)
         arguments.pop("tenant", None)
-        return compare_metric(tenant_id=session.tenant_id, **arguments)
+        result = compare_metric(tenant_id=session.tenant_id, **arguments)
+        if result.get("error") == "unknown_metric":
+            result["note"] = "No values were queried. List the metric names only, with no numbers."
+        return result
+    if name == "explain_change":
+        arguments.pop("tenant_id", None)
+        arguments.pop("tenant", None)
+        try:
+            return explain_change(tenant_id=session.tenant_id, **arguments)
+        except TypeError as exc:
+            return {"error": str(exc)}
     if name == "transaction_agent":
         arguments["session_id"] = session.session_id
         arguments.setdefault(
@@ -706,6 +764,7 @@ def handle_user_message(
 ) -> dict[str, Any]:
     session = get_session(session_id, tenant_id, user_id, customer_id)
     session.last_tool_calls = []
+    session.question = user_message
     session.messages[0] = {"role": "system", "content": _system_prompt(session.tenant_id)}
     operations: list[dict[str, Any]] = [
         _operation(
