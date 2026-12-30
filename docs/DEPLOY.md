@@ -82,7 +82,8 @@ If the system headers are missing, setup downloads the matching `pythonX.Y-dev` 
 
 ### 4. Local databases
 
-- `data/generate_query_data.py` writes `data/usage.sqlite` for historical seats and revenue.
+- `data/generate_crm.py` writes `data/crm.sqlite` for accounts, usage, products, and quotes.
+- `data/train_crm_models.py` trains the usage forecast and recommendation models.
 - `data/generate_usage.py` writes `data/billing.duckdb` with about 200,000 usage events, a rate card, and planted tenant cases.
 
 These generated database files are not committed. Setup recreates them.
@@ -121,6 +122,8 @@ FORCE_DOWNLOAD=1 ./download_models.sh gemma-4-26b-moe
 
 - vLLM on `0.0.0.0:8000`
 - the UI on `0.0.0.0:8501`
+
+Both processes are detached from the terminal, so they keep running after SSH disconnects. Use `./stop.sh` to stop them.
 
 The UI binds on all interfaces so another machine can open `http://<host>:8501`.
 

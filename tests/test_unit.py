@@ -4,16 +4,28 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from data.generate_query_data import generate as generate_query_data
+from data.generate_crm import generate as generate_crm
 from data.generate_usage import generate as generate_usage
+from data.train_crm_models import train as train_crm_models
+from router.crm import create_account, forecast_usage, recommend_products, recommend_subscription_plan
 from router.mock_agent import handle_message, reset_sessions
-from router.router import _tenant_customers, cancel_quote, reset_router_sessions
+from router.router import (
+    _tenant_customers,
+    cancel_quote,
+    compact_finished_tool_messages,
+    compact_tool_result,
+    fit_messages,
+    reset_router_sessions,
+    tool_schemas,
+    trim_messages,
+)
 from router.semantic_tool import get_metric, list_metrics, resolve_time_range
-from router.tools import forecast_revenue, query_data, simulate_price_change, transaction_agent
+from router.tools import get_observability, query_data, transaction_agent
 
 
 def setup_module() -> None:
-    generate_query_data()
+    generate_crm()
+    train_crm_models()
     billing = Path("data/billing.duckdb")
     if not billing.exists():
         generate_usage()
@@ -21,47 +33,114 @@ def setup_module() -> None:
 
 
 def test_query_data_shape() -> None:
-    result = query_data("seats", {"region": "west"})
-    assert "value" in result
+    result = query_data("usage_gb", {"account_name": "North Wellness"})
+    assert result["value"] > 0
+    assert result["unit"] == "GB"
     assert result["row_count"] > 0
 
 
-def test_forecast_shape() -> None:
-    result = forecast_revenue("mid", 4)
-    assert result["mock"] is True
-    assert len(result["series"]) == 4
-    assert {"low", "base", "high"} <= set(result["series"][0])
+def test_usage_rows_are_capped_for_the_model_context() -> None:
+    result = query_data("usage_rows", {})
+    assert result["row_count"] > 12
+    assert len(result["rows"]) <= 12
+    assert result["truncated"] is True
 
 
-def test_simulate_shape() -> None:
-    result = simulate_price_change("mid", 5, 4)
-    assert result["mock"] is True
-    assert result["price_change_pct"] == 5
-    assert "assumed_churn_effect" in result
+def test_compact_tool_result_and_trim_messages() -> None:
+    compact = compact_tool_result({"rows": [{"n": i} for i in range(30)], "row_count": 30})
+    assert len(compact["rows"]) == 12
+    assert compact["truncated"] is True
+    messages = [{"role": "system", "content": "sys"}]
+    for index in range(20):
+        messages.append({"role": "user", "content": f"u{index}"})
+        messages.append({"role": "assistant", "content": f"a{index}"})
+    trimmed = trim_messages(messages, keep=6)
+    assert trimmed[0]["role"] == "system"
+    assert len(trimmed) == 7
+    assert trimmed[-1]["content"] == "a19"
+
+
+def test_finished_tool_history_is_compacted() -> None:
+    messages = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "usage rows"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "c1"}]},
+        {"role": "tool", "tool_call_id": "c1", "content": '{"rows": [' + ('{"n": 1},' * 40) + '{"n": 2}]}'},
+        {"role": "assistant", "content": "Here are the rows."},
+        {"role": "user", "content": "how is my infra usage looking?"},
+    ]
+    compacted = compact_finished_tool_messages(messages)
+    assert compacted[3]["content"] != messages[3]["content"]
+    assert "truncated" in compacted[3]["content"]
+    fitted = fit_messages(messages, tools=tool_schemas())
+    assert fitted[0]["role"] == "system"
+    assert fitted[-1]["content"] == "how is my infra usage looking?"
+
+
+def test_forecast_usage_shape() -> None:
+    result = forecast_usage("North Wellness", "next_week")
+    assert result["predicted_usage_gb"] > 0
+    assert result["usage_band"] in {"low", "medium", "high"}
+    assert result["horizon"] == "next_week"
+
+
+def test_product_and_plan_recommendations() -> None:
+    products = recommend_products("Fair Mart", limit=3)
+    plans = recommend_subscription_plan("Fair Mart", limit=2)
+    assert products["recommendations"]
+    assert products["recommendations"][0]["product_type"] == "retail"
+    assert products["similar_accounts"]
+    assert products["similar_accounts"][0]["name"]
+    assert "similarity" in products["similar_accounts"][0]
+    assert products["recommendations"][0]["used_by_count"] >= 0
+    assert plans["recommendations"]
+    assert plans["recommendations"][0]["account_type"] == "retail"
+    assert plans["similar_accounts"]
+    assert plans["recommendations"][0]["used_by_count"] >= 1
+
+
+def test_new_account_can_get_recommendations() -> None:
+    account = create_account("Cedar Demo Market", "retail", "west")
+    products = recommend_products(account["account_id"], limit=3)
+    plans = recommend_subscription_plan(account["account_id"], limit=1)
+    forecast = forecast_usage(account["account_id"], "next_month")
+    assert products["recommendations"]
+    assert plans["recommendations"]
+    assert forecast["predicted_usage_gb"] > 0
+
+
+def test_tool_schemas_include_crm_models() -> None:
+    names = {item["function"]["name"] for item in tool_schemas()}
+    assert {"query_data", "forecast_usage", "recommend_products", "recommend_subscription_plan", "get_observability"} <= names
+    assert "forecast_revenue" not in names
+    assert "simulate_price_change" not in names
+    from config import ENABLE_SPIKE_TOOL
+    if ENABLE_SPIKE_TOOL:
+        assert "find_usage_spikes" in names
+    else:
+        assert "find_usage_spikes" not in names
 
 
 def test_mock_agent_quote_flow() -> None:
     reset_sessions()
-    first = transaction_agent("s1", "Create a quote for 50 seats for Acme.", {})
+    first = transaction_agent("s1", "Create a quote for North Wellness.", {})
     assert first["status"] == "needs_input"
-    second = handle_message("s1", "growth")
+    second = handle_message("s1", "P006")
     assert second["status"] == "needs_input"
-    third = handle_message("s1", "12 months")
-    assert third["status"] == "needs_input"
-    fourth = handle_message("s1", "west")
-    assert fourth["status"] == "awaiting_confirmation"
-    fifth = handle_message("s1", "yes")
-    assert fifth["status"] == "done"
-    assert fifth["quote_id"] == "Q-10042"
+    third = handle_message("s1", "2 units")
+    assert third["status"] == "awaiting_confirmation"
+    fourth = handle_message("s1", "yes")
+    assert fourth["status"] == "done"
+    assert str(fourth["quote_id"]).startswith("Q-")
 
 
 def test_mock_agent_cancel_before_confirmation() -> None:
     reset_sessions()
-    first = transaction_agent("s-cancel", "Create a quote for 50 seats for Acme.", {})
+    first = transaction_agent("s-cancel", "Create a quote for Fair Mart.", {})
     assert first["status"] == "needs_input"
     cancelled = handle_message("s-cancel", "cancel")
     assert cancelled["status"] == "cancelled"
-    restarted = handle_message("s-cancel", "Create a quote for 20 seats for Globex.")
+    restarted = handle_message("s-cancel", "Create a quote for Jade Networks.")
     assert restarted["status"] == "needs_input"
 
 
@@ -89,13 +168,29 @@ def test_cancel_quote_returns_to_router() -> None:
     reset_sessions()
     session = get_session("quote-session", tenant_id="tenant_a")
     session.agent_active = True
-    first = transaction_agent("quote-session", "Create a quote for 50 seats for Acme.", {})
+    first = transaction_agent("quote-session", "Create a quote for North Wellness.", {})
     assert first["status"] == "needs_input"
     result = cancel_quote("quote-session", tenant_id="tenant_a")
     assert result["agent_active"] is False
     assert result["agent_status"] == "cancelled"
     assert "cancelled" in result["reply"].lower()
     assert any(item.get("name") == "transaction_agent" for item in result["operations"])
+
+
+def test_observability_tool_topics() -> None:
+    overview = get_observability("all")
+    assert overview["topic"] == "all"
+    assert "serving" in overview
+    assert "queues" in overview
+    assert "gpu" in overview
+    assert "host" in overview
+    assert "recent" not in overview
+    assert len(str(overview)) < 1800
+    queues = get_observability("queues")
+    assert "requests_waiting" in queues["queues"]
+    bad = get_observability("not-a-topic")
+    assert "error" in bad
+    assert "queues" in bad["topics"]
 
 
 def test_list_metrics_catalog() -> None:

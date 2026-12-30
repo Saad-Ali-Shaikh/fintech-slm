@@ -6,12 +6,12 @@ The model sees tool schemas. The router runs the matching Python function. Real 
 
 ### `query_data`
 
-Reads historical seats or revenue from `data/usage.sqlite`.
+Reads historical internet usage or the account list from `data/crm.sqlite`.
 
 The model chooses:
 
-- `question_type`: `seats`, `revenue`, or `usage_rows`
-- optional filters: `tier`, `region`, `month`, `start_month`, `end_month`
+- `question_type`: `usage_gb`, `usage_rows`, or `accounts`
+- optional filters: `account_id`, `account_name`, `account_type`, `region`, `start_date`, `end_date`
 
 This is a database query. It is not a forecasting model.
 
@@ -43,19 +43,56 @@ The tool:
 
 The result includes the metric definition and the resolved dates. The model is instructed to copy the returned value and quote the definition.
 
-### `forecast_revenue`
+### `forecast_usage`
 
-Mock forecast. There is no trained forecasting model in this prototype.
+Runs the trained usage model in `data/crm_models/forecast.joblib`.
 
-The model must supply the pricing tier. The tool returns a fixed low/base/high series.
+The model must supply:
 
-### `simulate_price_change`
+- `account`: account id or company name
+- `horizon`: `next_week`, `next_month`, or `next_3_months`
 
-Mock what-if. The tool applies a mock forecast and an assumed volume change. The model must supply the tier and the price-change percent.
+The tool returns predicted internet usage in GB and a `low`, `medium`, or `high` band.
+
+### `recommend_products`
+
+Runs the product recommender. It finds similar accounts and purchase patterns, then returns products that match the account type.
+
+### `recommend_subscription_plan`
+
+Runs the plan recommender. It looks at similar accounts of the same type and returns subscription plans.
+
+### `find_usage_spikes`
+
+Finds customer months whose billing usage is at least `SPIKE_THRESHOLD` times the median of that customer's previous `SPIKE_BASELINE_MONTHS` months.
+
+The model chooses:
+
+- `time_range`
+- optional customer, event type, or measure
+
+The tool injects the session tenant and uses the threshold from config. Set `ENABLE_SPIKE_TOOL=0` to hide it from the model.
+
+### `get_observability`
+
+Reads live model serving, queues, GPU, host, router flows, recent turns, or saved evals.
+
+The model chooses a `topic`:
+
+- `serving` for health, TTFT, end-to-end latency, prefix hits, and token counts
+- `queues` for running requests, waiting requests, and KV cache
+- `gpu` for VRAM and utilization
+- `host` for RAM, disk, and store readiness
+- `flows` for recent router traffic and latency
+- `recent` for the latest turns
+- `evals` for saved model scores
+- `all` for a compact overview
+
+The tool scrapes vLLM metrics and the host, then reads `data/observe.sqlite`. The model must copy the returned numbers.
 
 ### `transaction_agent`
 
-Hands the conversation to the mock quote agent. The router injects `session_id` and session context. The mock agent collects quote fields, asks for confirmation, and returns `Q-10042` when the quote is created.
+Hands the conversation to the quote agent. The router injects `session_id` and session context. The agent collects the account, product, and quantity, asks for confirmation, and writes the quote to `data/crm.sqlite`.
 
 ## dbt metrics
 

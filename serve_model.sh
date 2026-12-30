@@ -98,9 +98,9 @@ fi
 
 echo "Starting ${ACTIVE_MODEL} as ${SERVED_NAME} on port ${PORT}"
 echo "Logging to ${LOG_FILE}"
-nohup "${CMD[@]}" >"$LOG_FILE" 2>&1 &
-echo $! >"$PID_FILE"
+start_detached "$PID_FILE" "$LOG_FILE" "${CMD[@]}"
 echo "pid $(cat "$PID_FILE")"
+echo "Model server is detached from this terminal."
 
 READY_TIMEOUT_S="${READY_TIMEOUT_S:-600}"
 for _ in $(seq 1 "$READY_TIMEOUT_S"); do

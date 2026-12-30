@@ -63,6 +63,8 @@ Useful variants:
 ./stop.sh
 ```
 
+`./start.sh` detaches the model server and UI from the terminal, so they keep running after disconnect.
+
 If Hugging Face asks for a token, export `HF_TOKEN` before deploy. Do not put a real token in a committed file.
 
 ## After deploy
@@ -72,11 +74,13 @@ Open the tester UI:
 - Local: `http://127.0.0.1:8501`
 - Other machines: `http://<this-host>:8501`
 
-The UI has three tabs:
+The UI has five tabs:
 
 - **Tester**: send requests and inspect each tool call
+- **Accounts**: list companies, create an account, and build a quote from recommendations
 - **Architecture**: diagrams, tools, flows, and metrics
-- **Datastore**: browse the SQLite and DuckDB tables
+- **Observability**: live model serving, queues, GPU, and router flows
+- **Datastore**: browse the CRM and billing tables
 
 Command-line chat:
 
@@ -122,7 +126,7 @@ Full file-by-file notes are in [docs/COMPONENTS.md](docs/COMPONENTS.md).
 4. The router runs the tool. For metrics, it injects the session tenant and calls MetricFlow.
 5. The model writes a reply from the tool result.
 
-Usage and billing questions go through dbt metrics. Historical seats and revenue go through SQLite. Forecast, what-if, and quote creation are mocks with the final tool signatures.
+Internet usage history goes through the CRM SQLite store. Forecasts and product or plan suggestions come from trained models. Billing questions still go through dbt metrics. Quote writes are confirmed by the quote agent and stored in the CRM database. Unusual billing jumps go through `find_usage_spikes`. Infra, queue, and GPU questions go through `get_observability`. The Observability tab shows the live serving and flow dashboard.
 
 Details:
 

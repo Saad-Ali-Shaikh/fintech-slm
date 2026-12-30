@@ -39,6 +39,11 @@ MAX_TOOL_ITERATIONS = int(os.environ.get("MAX_TOOL_ITERATIONS", "5"))
 ROUTER_TEMPERATURE = float(os.environ.get("ROUTER_TEMPERATURE", "0"))
 ROUTER_MAX_TOKENS = int(os.environ.get("ROUTER_MAX_TOKENS", "1024"))
 REQUEST_TIMEOUT_S = float(os.environ.get("REQUEST_TIMEOUT_S", "120"))
+# Keep tool payloads small enough for the 4096-token Gemma context window.
+MODEL_TOOL_ROW_LIMIT = int(os.environ.get("MODEL_TOOL_ROW_LIMIT", "12"))
+MODEL_HISTORY_MESSAGES = int(os.environ.get("MODEL_HISTORY_MESSAGES", "16"))
+MODEL_TOOL_CHAR_LIMIT = int(os.environ.get("MODEL_TOOL_CHAR_LIMIT", "1800"))
+MODEL_CONTEXT_MARGIN = int(os.environ.get("MODEL_CONTEXT_MARGIN", "128"))
 
 DEFAULT_TENANT_ID = os.environ.get("DEFAULT_TENANT_ID", "tenant_a")
 DEFAULT_USER_ID = os.environ.get("DEFAULT_USER_ID", "cfo")
@@ -46,12 +51,19 @@ DEFAULT_CUSTOMER_ID = os.environ.get("DEFAULT_CUSTOMER_ID", "")
 
 BILLING_DB = Path(os.environ.get("BILLING_DB", str(ROOT / "data" / "billing.duckdb")))
 QUERY_DB = Path(os.environ.get("QUERY_DB", str(ROOT / "data" / "usage.sqlite")))
+CRM_DB = Path(os.environ.get("CRM_DB", str(ROOT / "data" / "crm.sqlite")))
+CRM_MODEL_DIR = Path(os.environ.get("CRM_MODEL_DIR", str(ROOT / "data" / "crm_models")))
 RESULTS_DIR = Path(os.environ.get("RESULTS_DIR", str(ROOT / "results")))
 ANALYTICS_DIR = Path(os.environ.get("ANALYTICS_DIR", str(ROOT / "analytics")))
 DBT_VENV = Path(os.environ.get("DBT_VENV", str(ROOT / ".venv-dbt")))
 METRIC_ENGINE = os.environ.get("METRIC_ENGINE", "auto")  # auto | metricflow | fallback
 GPU_MEMORY_UTILIZATION = os.environ.get("GPU_MEMORY_UTILIZATION", "0.90")
 SCENARIO_RUNS = int(os.environ.get("SCENARIO_RUNS", "3"))
+ENABLE_SPIKE_TOOL = os.environ.get("ENABLE_SPIKE_TOOL", "1") == "1"
+SPIKE_THRESHOLD = float(os.environ.get("SPIKE_THRESHOLD", "2.0"))
+SPIKE_BASELINE_MONTHS = int(os.environ.get("SPIKE_BASELINE_MONTHS", "3"))
+SPIKE_MIN_HISTORY_MONTHS = int(os.environ.get("SPIKE_MIN_HISTORY_MONTHS", "2"))
+SPIKE_MAX_RESULTS = int(os.environ.get("SPIKE_MAX_RESULTS", "20"))
 
 # Gemma 4 chat template used by vLLM for tool calling. Downloaded from the vLLM repo.
 GEMMA4_CHAT_TEMPLATE = str(ROOT / "templates" / "tool_chat_template_gemma4.jinja")
