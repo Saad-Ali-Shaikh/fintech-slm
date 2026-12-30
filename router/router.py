@@ -7,13 +7,18 @@ import logging
 import re
 from typing import Any
 
-from openai import OpenAI
+import httpx
+from openai import BadRequestError, OpenAI
 
 from config import (
     DEFAULT_CUSTOMER_ID,
     DEFAULT_TENANT_ID,
     DEFAULT_USER_ID,
     MAX_TOOL_ITERATIONS,
+    MODEL_CONTEXT_MARGIN,
+    MODEL_HISTORY_MESSAGES,
+    MODEL_TOOL_CHAR_LIMIT,
+    MODEL_TOOL_ROW_LIMIT,
     OPENAI_API_KEY,
     REQUEST_TIMEOUT_S,
     ROUTER_MAX_TOKENS,
@@ -21,12 +26,21 @@ from config import (
     SERVED_MODEL_NAME,
     VLLM_BASE_URL,
     BILLING_DB,
+    get_model,
 )
 from router.semantic_tool import compare_metric, get_metric, list_metrics, metric_tool_schemas
+from config import ENABLE_SPIKE_TOOL
+from router.semantic_tool import get_metric, list_metrics, metric_tool_schemas
+from router.spike_tool import OPERATION as SPIKE_OPERATION
+from router.spike_tool import SPIKE_SCHEMA, SYSTEM_PROMPT_RULE as SPIKE_PROMPT_RULE
+from router.spike_tool import TOOL_NAME as SPIKE_TOOL_NAME
+from router.spike_tool import find_usage_spikes
 from router.tools import (
     FORECAST_SCHEMA,
+    OBSERVABILITY_SCHEMA,
     QUERY_DATA_SCHEMA,
-    SIMULATE_SCHEMA,
+    RECOMMEND_PLAN_SCHEMA,
+    RECOMMEND_PRODUCTS_SCHEMA,
     TRANSACTION_SCHEMA,
     call_tool,
 )
@@ -37,7 +51,7 @@ logger = logging.getLogger("router")
 SYSTEM_PROMPT = """You route requests for a business assistant. You do not compute numbers and you do not invent values.
 
 Current session tenant: {tenant_id}
-Customers in this tenant: {customers}
+Billing customers in this tenant: {customers}
 
 Rules:
 - Never do math. Never invent missing values, discounts, dates, quantities, or defaults such as the mid tier.
@@ -47,23 +61,34 @@ Rules:
 - For a question that compares two periods, such as this quarter versus last quarter, call compare_metric instead of calling get_metric twice and computing the change yourself.
 - If a usage question could mean more than one metric, for example units versus dollars, ask which one before calling get_metric.
 - If no metric matches, say that metric is not available and list the closest available ones. Never invent a definition. Headcount and satisfaction are not active_agents.
+- Never do math. Never invent missing values, discounts, dates, quantities, or defaults.
+- If a required field for a forecast or recommendation is missing, ask one short question. Do not guess. Words like usual, typical, normal, or standard are missing values.
+- For historical internet usage in GB, or to list CRM accounts, call query_data. Never answer those numbers from memory.
+- For billing usage, dollars, or agent questions about Acme, ZeroCo, UpgradeCo, or other billing customers, call get_metric.
+- If a billing usage question could mean units versus dollars, ask which one before calling get_metric.
+- If no metric matches, say that metric is not available and list the closest available ones. Never invent a definition.
 - Never write SQL.
-- For forecasts, call forecast_revenue. For price what-ifs, call simulate_price_change.
-- For transactions such as creating a quote, call transaction_agent with the user's words. Do not collect quote fields yourself. The agent asks follow-ups and asks for confirmation.
-- After a tool returns, explain the result in plain business language. Copy every metric value exactly as returned, with no rounding. Include ranges when the tool returns ranges. For metrics, quote the metric definition text and the time period.
-- Customer names such as Acme, ZeroCo, or UpgradeCo are customers, not tenants. If the customer is in the current tenant list, call get_metric. Do not refuse those questions as another tenant's data.
+- For internet usage forecasts, call forecast_usage. Horizon must be next_week, next_month, or next_3_months. Ask if the account or horizon is missing.
+- To suggest a product for an account, call recommend_products. To suggest a subscription plan, call recommend_subscription_plan.
+- For transactions such as creating a quote, call transaction_agent with the user's words. Do not collect quote fields yourself.
+- For questions about model health, queues, GPU, memory, latency, throughput, recent turns, or saved evals, call get_observability. Never invent those infra numbers.
+- After a tool returns, explain the result in plain business language. Copy every metric value exactly as returned, with no rounding. For forecasts, include predicted_usage_gb and usage_band. For metrics, quote the metric definition text and the time period. For observability, copy the returned serving, queue, GPU, and latency values. GPU memory percent and GPU compute utilization are different fields.
+- Billing customer names such as Acme, ZeroCo, or UpgradeCo are customers, not tenants. CRM accounts are company names such as North Wellness.
 - The metric tool always reads only the current session tenant. Never pass a tenant id. If the user names another tenant or a customer that is not in this tenant, still call get_metric for this session tenant and then say you can only show this tenant's data.
 - Keep answers short and concrete.
 """
+
+if ENABLE_SPIKE_TOOL:
+    SYSTEM_PROMPT += SPIKE_PROMPT_RULE
 
 OPERATIONS = {
     "query_data": {
         "kind": "datastore",
         "mock": False,
-        "backend": "SQLite data/usage.sqlite, table usage_monthly",
-        "detail": "Sums historical seats or revenue. This is a query, not a model.",
-        "model_chooses": "question_type and optional tier, region, or month filters",
-        "router_runs": "SQLite sum of seats or revenue",
+        "backend": "SQLite data/crm.sqlite, daily internet usage and accounts",
+        "detail": "Sums historical internet usage in GB or lists accounts. This is a query, not a model.",
+        "model_chooses": "question_type and optional account, type, region, or date filters",
+        "router_runs": "SQLite usage totals or account rows",
     },
     "list_metrics": {
         "kind": "catalog",
@@ -96,24 +121,50 @@ OPERATIONS = {
         "detail": "There is no trained forecasting model yet. The tool returns a fixed mock series.",
         "model_chooses": "tier and horizon in quarters",
         "router_runs": "mock low/base/high series",
+    "forecast_usage": {
+        "kind": "model",
+        "mock": False,
+        "backend": "trained usage forecast in data/crm_models/forecast.joblib",
+        "detail": "Predicts internet usage in GB for next week, next month, or next 3 months, plus a usage band.",
+        "model_chooses": "account and horizon",
+        "router_runs": "loads the forecast model and returns predicted GB and band",
     },
-    "simulate_price_change": {
-        "kind": "mock_model",
-        "mock": True,
-        "backend": "mock what-if formula in router/tools.py",
-        "detail": "There is no trained what-if model yet. The tool applies a mock forecast and an assumed 0.4 volume change per 1% price change.",
-        "model_chooses": "tier, price change percent, and horizon",
-        "router_runs": "mock baseline versus scenario series",
+    "recommend_products": {
+        "kind": "model",
+        "mock": False,
+        "backend": "product recommender in data/crm_models/product_recommender.joblib",
+        "detail": "Recommends products from similar accounts, account type, and purchase patterns.",
+        "model_chooses": "account and optional limit",
+        "router_runs": "nearest-neighbor product recommendations",
+    },
+    "recommend_subscription_plan": {
+        "kind": "model",
+        "mock": False,
+        "backend": "plan recommender in data/crm_models/plan_recommender.joblib",
+        "detail": "Recommends a subscription plan from similar accounts of the same type.",
+        "model_chooses": "account and optional limit",
+        "router_runs": "nearest-neighbor plan recommendations",
     },
     "transaction_agent": {
-        "kind": "mock_agent",
-        "mock": True,
-        "backend": "mock quote agent in router/mock_agent.py",
-        "detail": "Collects quote fields and confirms the write. A completed quote returns Q-10042.",
-        "model_chooses": "to hand the quote request to the platform agent",
-        "router_runs": "mock quote session, confirmation, and cancel",
+        "kind": "agent",
+        "mock": False,
+        "backend": "quote agent in router/mock_agent.py writing data/crm.sqlite",
+        "detail": "Collects quote fields, shows recommendations, and writes a confirmed quote.",
+        "model_chooses": "to hand the quote request to the quote agent",
+        "router_runs": "quote session, confirmation, and cancel",
+    },
+    "get_observability": {
+        "kind": "observe",
+        "mock": False,
+        "backend": "vLLM metrics, GPU, host, and data/observe.sqlite",
+        "detail": "Returns live serving, queue, GPU, host, flow, recent-turn, and eval numbers.",
+        "model_chooses": "topic: serving, queues, gpu, host, flows, recent, evals, or all",
+        "router_runs": "scrapes live collectors and the observability store",
     },
 }
+
+if ENABLE_SPIKE_TOOL:
+    OPERATIONS[SPIKE_TOOL_NAME] = SPIKE_OPERATION
 
 CANCEL_PHRASES = {
     "cancel",
@@ -132,7 +183,7 @@ CANCEL_PHRASES = {
 TOPIC_PROMPT = """You decide whether the latest user message is about the quote currently in progress.
 Reply with exactly yes or no.
 yes = the message continues the quote, answers a quote question, confirms, or cancels.
-no = the user clearly changed topic, for example asking about revenue, usage, or a forecast.
+no = the user clearly changed topic, for example asking about usage, a forecast, a recommendation, or model health, queues, or GPU.
 """
 
 
@@ -277,8 +328,11 @@ def tool_schemas() -> list[dict[str, Any]]:
         QUERY_DATA_SCHEMA,
         *metric_tool_schemas(),
         FORECAST_SCHEMA,
-        SIMULATE_SCHEMA,
+        RECOMMEND_PRODUCTS_SCHEMA,
+        RECOMMEND_PLAN_SCHEMA,
         TRANSACTION_SCHEMA,
+        OBSERVABILITY_SCHEMA,
+        *([SPIKE_SCHEMA] if ENABLE_SPIKE_TOOL else []),
     ]
 
 
@@ -338,6 +392,10 @@ def _message_tool_calls(message: Any) -> list[dict[str, Any]]:
 
 def _execute_tool(session: SessionState, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     arguments = dict(arguments)
+    if name == SPIKE_TOOL_NAME:
+        if not ENABLE_SPIKE_TOOL:
+            return {"error": f"Unknown tool {name}"}
+        return find_usage_spikes(arguments, tenant_id=session.tenant_id)
     if name == "list_metrics":
         return list_metrics()
     if name == "get_metric":
@@ -363,20 +421,214 @@ def _execute_tool(session: SessionState, name: str, arguments: dict[str, Any]) -
         return result
     if name == "query_data":
         return call_tool(name, arguments)
+    if name == "get_observability":
+        return call_tool(name, arguments)
     return call_tool(name, arguments)
 
 
-def _chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> Any:
-    kwargs: dict[str, Any] = {
+def compact_tool_result(result: dict[str, Any]) -> dict[str, Any]:
+    """Keep tool payloads small enough for the served context window."""
+    payload = dict(result)
+    rows = payload.get("rows")
+    if isinstance(rows, list) and len(rows) > MODEL_TOOL_ROW_LIMIT:
+        payload["rows"] = rows[:MODEL_TOOL_ROW_LIMIT]
+        payload["row_count"] = payload.get("row_count", len(rows))
+        payload["truncated"] = True
+        payload["note"] = (
+            f"Showing {MODEL_TOOL_ROW_LIMIT} of {payload['row_count']} rows. "
+            "Ask for a total or a narrower filter if you need a smaller result."
+        )
+    recommendations = payload.get("recommendations")
+    if isinstance(recommendations, list):
+        trimmed = []
+        for item in recommendations:
+            if not isinstance(item, dict):
+                trimmed.append(item)
+                continue
+            copy = dict(item)
+            names = copy.get("used_by_names")
+            if isinstance(names, list) and len(names) > 3:
+                copy["used_by_names"] = names[:3]
+            trimmed.append(copy)
+        payload["recommendations"] = trimmed
+    text = json.dumps(payload, default=str)
+    if len(text) > MODEL_TOOL_CHAR_LIMIT:
+        payload = {
+            "truncated": True,
+            "summary": text[: MODEL_TOOL_CHAR_LIMIT - 200],
+            "note": "The tool result was shortened to fit the model context window.",
+        }
+    return payload
+
+
+def trim_messages(messages: list[dict[str, Any]], keep: int | None = None) -> list[dict[str, Any]]:
+    """Keep the system prompt and the most recent turns."""
+    if not messages:
+        return messages
+    limit = MODEL_HISTORY_MESSAGES if keep is None else keep
+    if len(messages) <= limit + 1:
+        return list(messages)
+    system = messages[0]
+    recent = messages[1:][-limit:]
+    while recent and recent[0].get("role") == "tool":
+        recent = recent[1:]
+    return [system, *recent]
+
+
+def _short_tool_content(content: str) -> str:
+    text = content or ""
+    if len(text) <= 240:
+        return text
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return text[:240]
+    if not isinstance(payload, dict):
+        return text[:240]
+    keep = {
+        key: payload[key]
+        for key in (
+            "question_type",
+            "value",
+            "unit",
+            "account_name",
+            "predicted_usage_gb",
+            "usage_band",
+            "metric",
+            "topic",
+            "error",
+            "row_count",
+        )
+        if key in payload
+    }
+    keep["truncated"] = True
+    keep["note"] = "Earlier tool details were omitted after the answer was written."
+    return json.dumps(keep, default=str)
+
+
+def compact_finished_tool_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Shrink tool payloads from completed turns so later questions still fit."""
+    last_reply = -1
+    for index, message in enumerate(messages):
+        if message.get("role") == "assistant" and not message.get("tool_calls"):
+            last_reply = index
+    compacted: list[dict[str, Any]] = []
+    for index, message in enumerate(messages):
+        if message.get("role") == "tool" and index < last_reply:
+            item = dict(message)
+            item["content"] = _short_tool_content(str(message.get("content") or ""))
+            compacted.append(item)
+        else:
+            compacted.append(message)
+    return compacted
+
+
+def _context_budget() -> int:
+    return max(1024, int(get_model().get("max_model_len") or 4096) - MODEL_CONTEXT_MARGIN)
+
+
+def estimate_prompt_tokens(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
+) -> int:
+    blob = json.dumps({"messages": messages, "tools": tools or []}, default=str)
+    return max(1, (len(blob) // 3) + (8 * len(messages)))
+
+
+def prompt_token_count(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
+) -> int:
+    payload: dict[str, Any] = {
         "model": SERVED_MODEL_NAME,
         "messages": messages,
+        "add_generation_prompt": True,
+    }
+    if tools is not None:
+        payload["tools"] = tools
+    url = VLLM_BASE_URL.rsplit("/v1", 1)[0] + "/tokenize"
+    try:
+        response = httpx.post(url, json=payload, timeout=4.0)
+        response.raise_for_status()
+        count = response.json().get("count")
+        if isinstance(count, int):
+            return count
+    except Exception:
+        logger.debug("Tokenize endpoint unavailable; using a character estimate")
+    return estimate_prompt_tokens(messages, tools)
+
+
+def _current_turn_start(messages: list[dict[str, Any]]) -> int:
+    for index in range(len(messages) - 1, 0, -1):
+        if messages[index].get("role") == "user":
+            return index
+    return 1
+
+
+def fit_messages(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
+    keep: int | None = None,
+) -> list[dict[str, Any]]:
+    """Drop or shrink older turns until the prompt fits the served context window."""
+    fitted = compact_finished_tool_messages(trim_messages(messages, keep=keep))
+    budget = _context_budget()
+    while len(fitted) > 2 and prompt_token_count(fitted, tools) > budget:
+        current = _current_turn_start(fitted)
+        if current <= 1:
+            break
+        next_user = next(
+            (index for index in range(2, current) if fitted[index].get("role") == "user"),
+            None,
+        )
+        if next_user is None:
+            break
+        fitted = [fitted[0], *fitted[next_user:]]
+        fitted = compact_finished_tool_messages(fitted)
+    if prompt_token_count(fitted, tools) > budget:
+        shrunk = []
+        for message in fitted:
+            if message.get("role") == "tool":
+                item = dict(message)
+                item["content"] = _short_tool_content(str(message.get("content") or ""))
+                shrunk.append(item)
+            else:
+                shrunk.append(message)
+        fitted = shrunk
+    return fitted
+
+
+def _is_context_overflow(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return "maximum context length" in text or "input_tokens" in text
+
+
+def _chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> Any:
+    fitted = fit_messages(messages, tools)
+    kwargs: dict[str, Any] = {
+        "model": SERVED_MODEL_NAME,
+        "messages": fitted,
         "temperature": ROUTER_TEMPERATURE,
         "max_tokens": ROUTER_MAX_TOKENS,
     }
     if tools is not None:
         kwargs["tools"] = tools
         kwargs["tool_choice"] = "auto"
-    return client().chat.completions.create(**kwargs)
+    try:
+        return client().chat.completions.create(**kwargs)
+    except BadRequestError as exc:
+        if not _is_context_overflow(exc):
+            raise
+        logger.warning("Context window exceeded; retrying with a shorter history")
+        for keep in (6, 4, 2):
+            kwargs["messages"] = fit_messages(messages, tools, keep=keep)
+            kwargs["max_tokens"] = min(ROUTER_MAX_TOKENS, 512)
+            try:
+                return client().chat.completions.create(**kwargs)
+            except BadRequestError as retry_exc:
+                if not _is_context_overflow(retry_exc):
+                    raise
+        raise
 
 
 def _about_quote(session: SessionState, user_message: str) -> bool:
@@ -523,6 +775,7 @@ def handle_user_message(
                 )
                 continue
             session.messages.append({"role": "assistant", "content": reply})
+            session.messages = compact_finished_tool_messages(session.messages)
             session.last_tool_calls = tool_trace
             operations.append(_operation("reply", text=reply))
             session.last_operations = operations
@@ -562,7 +815,7 @@ def handle_user_message(
                 {
                     "role": "tool",
                     "tool_call_id": assistant_tool_calls[index]["id"],
-                    "content": json.dumps(result, default=str),
+                    "content": json.dumps(compact_tool_result(result), default=str),
                 }
             )
             if call["name"] == "transaction_agent" and session.agent_active:
@@ -583,6 +836,7 @@ def handle_user_message(
 
     reply = "I could not finish that request. Please rephrase it."
     session.messages.append({"role": "assistant", "content": reply})
+    session.messages = compact_finished_tool_messages(session.messages)
     session.last_tool_calls = tool_trace
     operations.append(_operation("reply", text=reply))
     session.last_operations = operations

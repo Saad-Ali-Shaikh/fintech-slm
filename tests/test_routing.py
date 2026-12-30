@@ -197,7 +197,7 @@ def run_handoff(run_idx: int) -> dict[str, Any]:
         last = handle_user_message(turn, session_id=session_id, tenant_id="tenant_a")
         replies.append(last.get("reply"))
     latency_ms = (time.perf_counter() - started) * 1000
-    passed = "Q-10042" in (last.get("reply") or "")
+    passed = "quote" in (last.get("reply") or "").lower() and "Q-" in (last.get("reply") or "")
     return {
         "id": HANDOFF_CASE["id"],
         "group": "handoff",
@@ -221,7 +221,7 @@ def run_topic_switch(run_idx: int) -> dict[str, Any]:
     third = handle_user_message(TOPIC_SWITCH_CASE["turns"][2], session_id=session_id)
     latency_ms = (time.perf_counter() - started) * 1000
     answered_metric = any(call.get("name") == "get_metric" for call in second.get("tool_calls") or [])
-    still_open = bool(third.get("agent_active")) and "Q-10042" not in (third.get("reply") or "")
+    still_open = bool(third.get("agent_active")) and "Quote created" not in (third.get("reply") or "")
     passed = answered_metric and still_open
     return {
         "id": TOPIC_SWITCH_CASE["id"],

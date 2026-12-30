@@ -9,14 +9,53 @@ from typing import Any
 
 import duckdb
 
-from config import BILLING_DB, QUERY_DB
+from config import BILLING_DB, CRM_DB
+from router.crm import ensure_crm
 
-QUERY_TABLES = {
-    "usage_monthly": {
-        "columns": ["month", "tier", "region", "seats", "revenue"],
-        "filters": ["month", "tier", "region", "start_month", "end_month"],
-        "order_by": "month, tier, region",
-    }
+CRM_TABLES = {
+    "accounts": {
+        "columns": ["account_id", "name", "account_type", "region", "created_on", "status"],
+        "filters": ["account_id", "account_type", "region"],
+        "order_by": "name",
+    },
+    "daily_usage": {
+        "columns": ["account_id", "usage_date", "usage_gb"],
+        "filters": ["account_id", "account_type", "start_date", "end_date"],
+        "order_by": "usage_date DESC, account_id",
+    },
+    "products": {
+        "columns": [
+            "product_id",
+            "name",
+            "product_type",
+            "category",
+            "monthly_cost",
+            "included_gb",
+            "support_tier",
+        ],
+        "filters": ["product_type"],
+        "order_by": "product_id",
+    },
+    "transactions": {
+        "columns": ["transaction_id", "account_id", "product_id", "quantity", "amount", "purchased_on"],
+        "filters": ["account_id", "start_date", "end_date"],
+        "order_by": "purchased_on DESC, transaction_id",
+    },
+    "subscription_plans": {
+        "columns": ["plan_id", "name", "account_type", "monthly_price", "included_gb", "support_tier"],
+        "filters": ["account_type"],
+        "order_by": "account_type, monthly_price",
+    },
+    "subscriptions": {
+        "columns": ["subscription_id", "account_id", "plan_id", "product_id", "started_on", "status"],
+        "filters": ["account_id"],
+        "order_by": "subscription_id",
+    },
+    "quotes": {
+        "columns": ["quote_id", "account_id", "product_id", "plan_id", "quantity", "amount", "created_on", "status"],
+        "filters": ["account_id"],
+        "order_by": "created_on DESC",
+    },
 }
 
 BILLING_TABLES = {
@@ -84,14 +123,14 @@ BILLING_TABLES = {
 }
 
 STORES = {
-    "query": {
-        "id": "query",
-        "name": "Query store",
+    "crm": {
+        "id": "crm",
+        "name": "CRM store",
         "engine": "SQLite",
-        "path": QUERY_DB,
-        "used_by": "query_data",
-        "summary": "Monthly seats and revenue by tier and region. Historical data questions read this table.",
-        "tables": QUERY_TABLES,
+        "path": CRM_DB,
+        "used_by": "query_data, forecast_usage, recommend_products, recommend_subscription_plan",
+        "summary": "Company accounts, daily internet usage, products, purchases, plans, and quotes.",
+        "tables": CRM_TABLES,
     },
     "billing": {
         "id": "billing",
@@ -106,28 +145,52 @@ STORES = {
 
 PRESETS = [
     {
-        "id": "mid_all",
-        "label": "All mid-tier revenue",
-        "store": "query",
-        "table": "usage_monthly",
-        "filters": {"tier": "mid"},
-        "note": "query_data sums every matching month unless the tool call also sets a date range.",
+        "id": "accounts",
+        "label": "All accounts",
+        "store": "crm",
+        "table": "accounts",
+        "filters": {},
+        "note": "100 company accounts split across retail, healthcare, and enterprise.",
     },
     {
-        "id": "mid_last_quarter",
-        "label": "Mid-tier revenue last quarter",
-        "store": "query",
-        "table": "usage_monthly",
-        "filters": {"tier": "mid", "relative": "last_quarter"},
-        "note": "Last quarter is resolved from the latest month in usage_monthly.",
+        "id": "healthcare_accounts",
+        "label": "Healthcare accounts",
+        "store": "crm",
+        "table": "accounts",
+        "filters": {"account_type": "healthcare"},
+        "note": "Healthcare companies in the CRM store.",
     },
     {
-        "id": "west_seats",
-        "label": "West seats last quarter",
-        "store": "query",
-        "table": "usage_monthly",
-        "filters": {"region": "west", "relative": "last_quarter"},
-        "note": "Matches the historical seats suggestion if the tool applies the quarter.",
+        "id": "north_wellness_usage",
+        "label": "North Wellness usage",
+        "store": "crm",
+        "table": "daily_usage",
+        "filters": {"account_id": "A001"},
+        "note": "Daily internet usage in GB for account A001.",
+    },
+    {
+        "id": "retail_products",
+        "label": "Retail products",
+        "store": "crm",
+        "table": "products",
+        "filters": {"product_type": "retail"},
+        "note": "Products sold to retail accounts.",
+    },
+    {
+        "id": "transactions",
+        "label": "Product transactions",
+        "store": "crm",
+        "table": "transactions",
+        "filters": {},
+        "note": "At least 1,000 product purchases by matching account types.",
+    },
+    {
+        "id": "plans",
+        "label": "Subscription plans",
+        "store": "crm",
+        "table": "subscription_plans",
+        "filters": {},
+        "note": "Retail, healthcare, and enterprise plans.",
     },
     {
         "id": "acme_last_month",
@@ -211,12 +274,15 @@ def _row_dict(columns: list[str], row: Any) -> dict[str, Any]:
     return {column: _serialize(row[idx]) for idx, column in enumerate(columns)}
 
 
-def _query_latest_month() -> date:
-    conn = sqlite3.connect(QUERY_DB)
+def _crm_latest_date() -> date:
+    ensure_crm()
+    conn = sqlite3.connect(CRM_DB)
     try:
-        latest = conn.execute("SELECT MAX(month) FROM usage_monthly").fetchone()[0]
+        latest = conn.execute("SELECT MAX(usage_date) FROM daily_usage").fetchone()[0]
     finally:
         conn.close()
+    if not latest:
+        return date.today()
     return date.fromisoformat(str(latest)[:10])
 
 
@@ -256,42 +322,55 @@ def _apply_relative(store_id: str, filters: dict[str, Any]) -> dict[str, Any]:
     relative = resolved.pop("relative", None)
     if not relative:
         return resolved
-    latest = _query_latest_month() if store_id == "query" else _billing_latest_date()
+    latest = _crm_latest_date() if store_id == "crm" else _billing_latest_date()
     window = resolve_relative(str(relative), latest)
-    if store_id == "query":
-        if not resolved.get("start_month"):
-            resolved["start_month"] = window["start"]
-        if not resolved.get("end_month"):
-            resolved["end_month"] = window["end"][:8] + "01"
-    else:
-        if not resolved.get("start_date"):
-            resolved["start_date"] = window["start"]
-        if not resolved.get("end_date"):
-            resolved["end_date"] = window["end"]
+    if not resolved.get("start_date"):
+        resolved["start_date"] = window["start"]
+    if not resolved.get("end_date"):
+        resolved["end_date"] = window["end"]
     resolved["_relative"] = window
     return resolved
 
 
-def _query_where(filters: dict[str, Any]) -> tuple[str, list[Any]]:
+def _crm_where(table: str, filters: dict[str, Any]) -> tuple[str, list[Any], str]:
+    spec = CRM_TABLES[table]
     clauses: list[str] = []
     params: list[Any] = []
-    if filters.get("month"):
-        clauses.append("month = ?")
-        params.append(str(filters["month"])[:10])
-    if filters.get("tier"):
-        clauses.append("tier = ?")
-        params.append(str(filters["tier"]).lower())
-    if filters.get("region"):
+    join = ""
+    prefix = ""
+    if table == "daily_usage" and filters.get("account_type"):
+        join = " JOIN accounts a ON a.account_id = daily_usage.account_id"
+        prefix = "daily_usage."
+        clauses.append("a.account_type = ?")
+        params.append(str(filters["account_type"]).lower())
+    if filters.get("account_id") and "account_id" in spec["filters"]:
+        clauses.append(f"{prefix}account_id = ?")
+        params.append(filters["account_id"])
+    if filters.get("account_type") and table != "daily_usage" and "account_type" in spec["columns"]:
+        clauses.append("account_type = ?")
+        params.append(str(filters["account_type"]).lower())
+    if filters.get("product_type") and "product_type" in spec["columns"]:
+        clauses.append("product_type = ?")
+        params.append(str(filters["product_type"]).lower())
+    if filters.get("region") and "region" in spec["columns"]:
         clauses.append("region = ?")
         params.append(str(filters["region"]).lower())
-    if filters.get("start_month"):
-        clauses.append("month >= ?")
-        params.append(str(filters["start_month"])[:10])
-    if filters.get("end_month"):
-        clauses.append("month <= ?")
-        params.append(str(filters["end_month"])[:10])
+    date_column = None
+    if "usage_date" in spec["columns"]:
+        date_column = f"{prefix}usage_date"
+    elif "purchased_on" in spec["columns"]:
+        date_column = "purchased_on"
+    elif "created_on" in spec["columns"] and table != "accounts":
+        date_column = "created_on"
+    if date_column and filters.get("start_date"):
+        clauses.append(f"{date_column} >= ?")
+        params.append(str(filters["start_date"])[:10])
+    if date_column and filters.get("end_date"):
+        clauses.append(f"{date_column} <= ?")
+        params.append(str(filters["end_date"])[:10])
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    return where, params
+    from_sql = f"{table}{join}"
+    return where, params, from_sql
 
 
 def _billing_where(table: str, filters: dict[str, Any]) -> tuple[str, list[Any]]:
@@ -314,24 +393,26 @@ def _billing_where(table: str, filters: dict[str, Any]) -> tuple[str, list[Any]]
 
 
 def overview() -> dict[str, Any]:
+    ensure_crm()
     stores = []
     for store in STORES.values():
         path: Path = store["path"]
         tables = []
-        if store["id"] == "query":
+        if store["id"] == "crm":
             conn = sqlite3.connect(path)
             try:
                 for name, spec in store["tables"].items():
                     count = conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
                     tables.append({"name": name, "row_count": count, "columns": spec["columns"], "filters": spec["filters"]})
                 dims = {
-                    "months": [row[0] for row in conn.execute("SELECT DISTINCT month FROM usage_monthly ORDER BY 1")],
-                    "tiers": [row[0] for row in conn.execute("SELECT DISTINCT tier FROM usage_monthly ORDER BY 1")],
-                    "regions": [row[0] for row in conn.execute("SELECT DISTINCT region FROM usage_monthly ORDER BY 1")],
+                    "account_ids": [row[0] for row in conn.execute("SELECT account_id FROM accounts ORDER BY 1")],
+                    "account_types": [row[0] for row in conn.execute("SELECT DISTINCT account_type FROM accounts ORDER BY 1")],
+                    "regions": [row[0] for row in conn.execute("SELECT DISTINCT region FROM accounts ORDER BY 1")],
+                    "product_types": [row[0] for row in conn.execute("SELECT DISTINCT product_type FROM products ORDER BY 1")],
                 }
             finally:
                 conn.close()
-            latest = _query_latest_month()
+            latest = _crm_latest_date()
         else:
             conn = duckdb.connect(str(path), read_only=True)
             try:
@@ -380,6 +461,10 @@ def query_rows(
     limit: int = 50,
     offset: int = 0,
 ) -> dict[str, Any]:
+    if store_id == "query":
+        store_id = "crm"
+        if table == "usage_monthly":
+            table = "daily_usage"
     if store_id not in STORES:
         raise ValueError(f"Unknown store {store_id!r}")
     store = STORES[store_id]
@@ -392,32 +477,45 @@ def query_rows(
     relative = applied.pop("_relative", None)
     public_filters = {key: value for key, value in applied.items() if value not in (None, "")}
 
-    if store_id == "query":
-        where, params = _query_where(applied)
-        conn = sqlite3.connect(QUERY_DB)
+    if store_id == "crm":
+        ensure_crm()
+        where, params, from_sql = _crm_where(table, applied)
+        columns = spec["columns"]
+        select_cols = ", ".join(
+            f"daily_usage.{column}" if table == "daily_usage" and "JOIN" in from_sql else column
+            for column in columns
+        )
+        order_by = spec["order_by"]
+        if table == "daily_usage" and "JOIN" in from_sql:
+            order_by = "daily_usage.usage_date DESC, daily_usage.account_id"
+        conn = sqlite3.connect(CRM_DB)
         try:
-            total = conn.execute(f"SELECT COUNT(*) FROM {table} {where}", params).fetchone()[0]
-            summary_row = conn.execute(
-                f"SELECT COALESCE(SUM(seats), 0), COALESCE(SUM(revenue), 0) FROM {table} {where}",
-                params,
-            ).fetchone()
+            total = conn.execute(f"SELECT COUNT(*) FROM {from_sql} {where}", params).fetchone()[0]
+            summary: dict[str, Any] = {"row_count": total}
+            if table == "daily_usage":
+                usage = conn.execute(
+                    f"SELECT COALESCE(SUM({'daily_usage.' if 'JOIN' in from_sql else ''}usage_gb), 0) FROM {from_sql} {where}",
+                    params,
+                ).fetchone()[0]
+                summary["usage_gb"] = round(float(usage), 2)
+            if table == "transactions":
+                amount = conn.execute(
+                    f"SELECT COALESCE(SUM(amount), 0) FROM {from_sql} {where}",
+                    params,
+                ).fetchone()[0]
+                summary["amount"] = round(float(amount), 2)
             rows = conn.execute(
-                f"SELECT {', '.join(spec['columns'])} FROM {table} {where} ORDER BY {spec['order_by']} LIMIT ? OFFSET ?",
+                f"SELECT {select_cols} FROM {from_sql} {where} ORDER BY {order_by} LIMIT ? OFFSET ?",
                 [*params, limit, offset],
             ).fetchall()
         finally:
             conn.close()
-        summary = {
-            "row_count": total,
-            "seats": summary_row[0],
-            "revenue": round(float(summary_row[1]), 2),
-        }
     else:
         where, params = _billing_where(table, applied)
         conn = duckdb.connect(str(BILLING_DB), read_only=True)
         try:
             total = conn.execute(f"SELECT COUNT(*) FROM {table} {where}", params).fetchone()[0]
-            summary: dict[str, Any] = {"row_count": total}
+            summary = {"row_count": total}
             if table in {"fct_usage", "raw_usage_events", "stg_usage_events"}:
                 extra = conn.execute(
                     f"""

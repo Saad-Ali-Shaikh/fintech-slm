@@ -13,7 +13,7 @@ This page says what each committed file or directory does. Generated files such 
 | `status.sh` | Report setup artifacts, GPU, model API, and UI health |
 | `serve_model.sh` | Start vLLM for `ACTIVE_MODEL` as `router-slm` on port 8000 |
 | `stop_model.sh` | Stop the vLLM process and free the model port |
-| `serve_ui.sh` | Start the FastAPI UI on port 8501; `--daemon` backgrounds it |
+| `serve_ui.sh` | Start the FastAPI UI on port 8501; `--daemon` detaches it from the terminal |
 | `stop_ui.sh` | Stop the background UI |
 | `download_models.sh` | Download registry weights from Hugging Face into `models/` |
 | `run_compare.sh` | Serve each model, run the live suite, write `COMPARISON.md` |
@@ -36,16 +36,19 @@ This page says what each committed file or directory does. Generated files such 
 |---|---|
 | `router/__init__.py` | Marks `router` as a package |
 | `router/router.py` | System prompt, tool loop, session state, tenant handling, quote handoff |
-| `router/tools.py` | Tool schemas and implementations for data, forecast, what-if, and quote handoff |
+| `router/tools.py` | Tool schemas and implementations for CRM data, forecast, recommendations, quote handoff, and observability |
+| `ui/observe.py` | Live event store, vLLM/GPU collectors, dashboard snapshot, and `get_observability` |
+| `router/crm.py` | CRM lookups, account writes, quotes, forecast, and recommendation inference |
 | `router/semantic_tool.py` | `list_metrics` and `get_metric`, MetricFlow execution, tenant injection |
-| `router/mock_agent.py` | Fake platform agent that collects quote fields and confirms the write |
+| `router/mock_agent.py` | Quote agent that collects account, product, and quantity, then confirms the write |
 | `router/cli.py` | Interactive terminal chat against the live router |
 
 ## Data and analytics
 
 | File | What it does |
 |---|---|
-| `data/generate_query_data.py` | Builds `data/usage.sqlite` with 24 months of seats and revenue |
+| `data/generate_crm.py` | Builds `data/crm.sqlite` with accounts, daily usage, products, transactions, plans, and subscriptions |
+| `data/train_crm_models.py` | Trains the usage forecast and the two recommendation models |
 | `data/generate_usage.py` | Builds `data/billing.duckdb` with usage events, rate card, and planted cases |
 | `analytics/dbt_project.yml` | dbt project definition for `usage_billing` |
 | `analytics/profiles.yml` | dbt DuckDB profile pointing at `BILLING_DB` |
@@ -64,9 +67,9 @@ This page says what each committed file or directory does. Generated files such 
 
 | File | What it does |
 |---|---|
-| `ui/app.py` | FastAPI app: chat, cancel, reset, catalog, status, datastore APIs |
-| `ui/datastore.py` | Read-only table browser for SQLite and DuckDB |
-| `ui/static/index.html` | Tester, Architecture, and Datastore pages |
+| `ui/app.py` | FastAPI app: chat, accounts, quotes, cancel, reset, catalog, status, datastore APIs |
+| `ui/datastore.py` | Read-only table browser for the CRM SQLite store and billing DuckDB |
+| `ui/static/index.html` | Tester, Accounts, Architecture, and Datastore pages |
 | `ui/__init__.py` | Marks `ui` as a package |
 
 ## Tests and demo
@@ -100,7 +103,8 @@ These paths are created locally and are gitignored:
 | `.venv-dbt/` | dbt and MetricFlow environment |
 | `.python-dev/` | Extracted Python headers when the system package is missing |
 | `models/` | Downloaded Hugging Face checkpoints |
-| `data/usage.sqlite` | Historical seats and revenue |
+| `data/crm.sqlite` | Accounts, daily internet usage, products, transactions, plans, subscriptions, and quotes |
+| `data/crm_models/` | Trained forecast and recommendation models |
 | `data/billing.duckdb` | Usage events, rate card, and dbt tables |
 | `analytics/target/` | dbt build output and MetricFlow manifest |
 | `results/*.json` | Live suite output per model |

@@ -169,3 +169,31 @@ model_is_ready() {
 ui_is_ready() {
   curl -sf "http://127.0.0.1:${UI_PORT}/api/status" >/dev/null 2>&1
 }
+
+# Start a process in its own session so it survives terminal disconnects.
+# Usage: start_detached PID_FILE LOG_FILE command [args...]
+start_detached() {
+  local pid_file="$1"
+  local log_file="$2"
+  shift 2
+  local wrapper
+  wrapper="$(mktemp)"
+  cat >"$wrapper" <<EOF
+#!/usr/bin/env bash
+echo \$\$ >"$pid_file"
+exec "\$@"
+EOF
+  chmod 700 "$wrapper"
+  : >"$log_file"
+  setsid -f "$wrapper" "$@" >>"$log_file" 2>&1 < /dev/null
+  local i
+  for i in $(seq 1 20); do
+    if [[ -s "$pid_file" ]] && kill -0 "$(cat "$pid_file")" 2>/dev/null; then
+      rm -f "$wrapper"
+      return 0
+    fi
+    sleep 0.1
+  done
+  rm -f "$wrapper"
+  return 1
+}

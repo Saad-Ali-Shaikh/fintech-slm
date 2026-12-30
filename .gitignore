@@ -14,6 +14,7 @@ analytics/logs/
 analytics/.user.yml
 data/*.duckdb
 data/*.sqlite
+data/crm_models/
 results/*.json
 .env
 ui.log
