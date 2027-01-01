@@ -50,8 +50,10 @@ Runs `get_metric` for two periods and returns both values plus the percent chang
 The model chooses:
 
 - metric name
-- `current_range` and `previous_range`, each in the same form as `get_metric`'s `time_range`
+- `current_range` and `previous_range`, each in the same form as `get_metric`'s `time_range`, for example `this_quarter` and `last_quarter`
 - optional filters: customer, agent, plan, event type
+
+The tool returns an error if the previous period does not end before the current one starts.
 
 Same tenant and catalog rules as `get_metric`, since it calls that function internally for each period.
 

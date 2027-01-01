@@ -123,6 +123,7 @@ OPERATIONS = {
         "detail": "There is no trained forecasting model yet. The tool returns a fixed mock series.",
         "model_chooses": "tier and horizon in quarters",
         "router_runs": "mock low/base/high series",
+    },
     "explain_change": {
         "kind": "semantic",
         "mock": False,

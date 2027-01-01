@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from config import ANALYTICS_DIR, BILLING_DB, DBT_VENV, METRIC_ENGINE, ROOT
 
 ALLOWED_FILTERS = {"customer", "agent", "plan", "event_type"}
-RELATIVE_RANGES = {"last_month", "last_quarter", "last_12_months", "month_to_date"}
+RELATIVE_RANGES = {"last_month", "last_quarter", "this_quarter", "last_12_months", "month_to_date"}
 GROUP_COLUMNS = {
     "tenant": "tenant_id",
     "customer": "customer_id",
@@ -134,7 +134,7 @@ def metric_tool_schemas() -> list[dict[str, Any]]:
             "description": (
                 "Look up a governed usage or billing metric. Never write SQL and never invent a definition. "
                 f"Valid metrics: {descriptions}. "
-                "time_range is required and may be last_month, last_quarter, last_12_months, month_to_date, "
+                "time_range is required and may be last_month, last_quarter, this_quarter, last_12_months, month_to_date, "
                 "or an object with start and end dates. The tool resolves relative dates. "
                 "Do not pass tenant_id; the session tenant is applied automatically."
             ),
@@ -169,7 +169,9 @@ def metric_tool_schemas() -> list[dict[str, Any]]:
                 "versus last quarter. Never write SQL and never compute the change yourself. "
                 f"Valid metrics: {descriptions}. "
                 "current_range and previous_range each follow the same rules as get_metric's time_range: "
-                "last_month, last_quarter, last_12_months, month_to_date, or an object with start and end dates. "
+                "last_month, last_quarter, this_quarter, last_12_months, month_to_date, or an object with start and end dates. "
+                "For this quarter versus last quarter, use this_quarter and last_quarter. "
+                "previous_range must end before current_range starts. "
                 "Do not pass tenant_id; the session tenant is applied automatically."
             ),
             "parameters": {
@@ -278,6 +280,9 @@ def resolve_time_range(time_range: str | dict[str, Any], latest: date | None = N
                 start_month = (quarter - 1) * 3 + 1
                 start = date(latest.year, start_month, 1)
                 end = _month_end(date(latest.year, start_month + 2, 1))
+        elif relative == "this_quarter":
+            start = date(latest.year, (latest.month - 1) // 3 * 3 + 1, 1)
+            end = latest
         elif relative == "last_12_months":
             end = latest
             start = _add_months(date(latest.year, latest.month, 1), -11)
@@ -663,6 +668,13 @@ def compare_metric(
     previous = get_metric(metric=metric, time_range=previous_range, filters=filters, tenant_id=tenant_id)
     if previous.get("error"):
         return previous
+    if previous["time_range"]["end"] >= current["time_range"]["start"]:
+        return {
+            "error": "invalid_periods",
+            "message": "previous_range must end before current_range starts.",
+            "current_range": current["time_range"],
+            "previous_range": previous["time_range"],
+        }
 
     current_value = current["rows"][0]["value"] if current["rows"] else 0.0
     previous_value = previous["rows"][0]["value"] if previous["rows"] else 0.0
